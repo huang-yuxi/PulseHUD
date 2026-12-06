@@ -1,0 +1,405 @@
+<Window x:Class="PulseHUD.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:PulseHUD.App.Controls"
+        Title="PulseHUD — Settings &amp; Sensor Browser"
+        Width="740"
+        Height="640"
+        MinWidth="660"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F141D"
+        Foreground="#F1F5F9"
+        FontFamily="Segoe UI Variable, Segoe UI">
+
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#161E2B"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#161E2B"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="Padding" Value="6,4"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="PulseHUD Settings" FontSize="18" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                <TextBlock x:Name="StatusSubtitle" Text="Checking hardware telemetry status..." FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
+            </StackPanel>
+            <Button x:Name="BtnRestartAdmin" Content="Restart as Admin (ETW + Sensors)" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Background="#0284C7" BorderBrush="#38BDF8" Click="BtnRestartAdmin_Click"/>
+        </Grid>
+
+        <!-- Tabs -->
+        <TabControl Grid.Row="1" Background="#131A26" BorderBrush="#273348">
+
+            <!-- TAB 1: APPEARANCE & LAYOUT -->
+            <TabItem Header="Layout &amp; Appearance">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <TextBlock Text="Overlay Layout" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="ComboLayout" SelectionChanged="AnyControlChanged"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Anchor Position" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="ComboAnchor" SelectionChanged="AnyControlChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <TextBlock Text="Color Theme" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="ComboTheme" SelectionChanged="AnyControlChanged"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock x:Name="LblRefresh" Text="Sensor Refresh: 1000 ms" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Slider x:Name="SliderRefresh" Minimum="250" Maximum="2000" TickFrequency="250" IsSnapToTickEnabled="True" ValueChanged="AnyControlChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel>
+                                <TextBlock x:Name="LblOpacity" Text="Opacity: 88%" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Slider x:Name="SliderOpacity" Minimum="0.30" Maximum="1.0" SmallChange="0.02" LargeChange="0.1" ValueChanged="AnyControlChanged"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock x:Name="LblScale" Text="UI Scale: 1.00x" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Slider x:Name="SliderScale" Minimum="0.75" Maximum="1.60" SmallChange="0.05" LargeChange="0.1" ValueChanged="AnyControlChanged"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Separator Background="#273348" Margin="0,4,0,10"/>
+
+                        <TextBlock Text="Visibility &amp; Displayed Widgets" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <CheckBox x:Name="ChkStartWithWindows" Content="Start PulseHUD automatically with Windows (Elevated, no UAC prompt)" Checked="ChkStartWithWindows_Changed" Unchecked="ChkStartWithWindows_Changed"/>
+                        <TextBlock x:Name="LblStartupStatus" Text="" FontSize="10.5" Foreground="#94A3B8" Margin="20,0,0,4" Visibility="Collapsed"/>
+                        <CheckBox x:Name="ChkGamesOnly" Content="Auto-hide on Desktop, Chrome, Discord, IDEs (Games-Only Mode)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkPostGameSummary" Content="Show post-game session summary popup (FPS, Power, Temps timeline) on game exit" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkInlineSpark" Content="Show inline frametime sparkline in Minimal Horizontal Bar" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkPerCore" Content="Show 24-core load micro-bar strip in Corner Block" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkOnePctLow" Content="Show 1% Low FPS readout" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkBottleneck" Content="Show live Bottleneck indicator (GPU-Bound / CPU-Bound / FPS-Cap)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkPower" Content="Show GPU &amp; CPU power consumption (W)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkVram" Content="Show GPU VRAM usage (GB)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 2: HOTKEYS, RULES & THRESHOLDS -->
+            <TabItem Header="Hotkeys &amp; Rules">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Global Hotkeys (click any box &amp; press a key or combo — e.g. F9, Ctrl+Alt+O, Alt+Shift+O)" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="2" Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,8,6">
+                                <TextBlock Text="Toggle Visibility / Peek" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtHkVis" IsReadOnly="True" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Click and press desired key or combo"/>
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,6">
+                                <TextBlock Text="Cycle Layout (also Ctrl+Alt+O)" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtHkLayout" IsReadOnly="True" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Click and press desired key or combo (e.g. F9, Scroll, Ctrl+Alt+O)"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,8,6">
+                                <TextBlock Text="Toggle Detailed Drawer" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtHkDrawer" IsReadOnly="True" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Click and press desired key or combo"/>
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,6">
+                                <TextBlock Text="Toggle Drag / Unlock Mode" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtHkDrag" IsReadOnly="True" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Click and press desired key or combo"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Run In-Game A/B Benchmark (15s)" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtHkBench" IsReadOnly="True" PreviewKeyDown="HotkeyBox_PreviewKeyDown" ToolTip="Click and press desired key or combo"/>
+                            </StackPanel>
+                        </UniformGrid>
+
+                        <Separator Background="#273348" Margin="0,2,0,10"/>
+
+                        <TextBlock Text="Alert Color Thresholds" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="GPU Warn / Crit (°C)" FontSize="11" Foreground="#94A3B8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="TxtGpuWarn" Width="56"/>
+                                    <TextBlock Text=" / " VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtGpuCrit" Width="56"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="4,0,4,0">
+                                <TextBlock Text="CPU Warn / Crit (°C)" FontSize="11" Foreground="#94A3B8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="TxtCpuWarn" Width="56"/>
+                                    <TextBlock Text=" / " VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtCpuCrit" Width="56"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Text="VRAM Warn / Crit (%)" FontSize="11" Foreground="#94A3B8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="TxtVramWarn" Width="56"/>
+                                    <TextBlock Text=" / " VerticalAlignment="Center"/>
+                                    <TextBox x:Name="TxtVramCrit" Width="56"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </UniformGrid>
+
+                        <Separator Background="#273348" Margin="0,2,0,10"/>
+
+                        <TextBlock Text="Games-Only Rules (comma-separated process names without .exe)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <TextBlock Text="Always Treat As Game (Inclusions):" FontSize="11" Foreground="#94A3B8"/>
+                        <TextBox x:Name="TxtInclusions" Margin="0,2,0,8"/>
+
+                        <TextBlock Text="Always Hide / Ignore (Exclusions):" FontSize="11" Foreground="#94A3B8"/>
+                        <TextBox x:Name="TxtExclusions" Height="64" TextWrapping="Wrap" AcceptsReturn="False" VerticalScrollBarVisibility="Auto" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TAB 3: LIVE SENSOR BROWSER -->
+            <TabItem Header="Sensor Browser (Deep Metrics)">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtSensorFilter" TextChanged="TxtSensorFilter_TextChanged" ToolTip="Filter by sensor name, group, or source (NVML, LHM, HWiNFO)"/>
+                        <Button Grid.Column="1" Content="Refresh Sensors" Margin="8,0,0,0" Click="BtnRefreshSensors_Click"/>
+                    </Grid>
+
+                    <ListView x:Name="SensorsListView" Grid.Row="1" Background="#0D131D" Foreground="#E2E8F0" BorderBrush="#273348">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="Pin" Width="44">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsPinned, Mode=TwoWay}" Click="SensorPin_Click"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Source" Width="68" DisplayMemberBinding="{Binding Source}"/>
+                                <GridViewColumn Header="Group" Width="170" DisplayMemberBinding="{Binding Group}"/>
+                                <GridViewColumn Header="Sensor" Width="210" DisplayMemberBinding="{Binding Name}"/>
+                                <GridViewColumn Header="Value" Width="95" DisplayMemberBinding="{Binding FormattedValue}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 4: QUICK OC (GPU TUNING & V/F CURVE) -->
+            <TabItem Header="Quick OC (GPU)">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <Border Background="#182233" BorderBrush="#2A3950" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="NVIDIA NVML Smart GPU Tuning (Shift + Flat-Top Clock Ceiling)" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                    <TextBlock x:Name="LblOcStatus" Text="Querying GPU tuning capabilities..." FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button Content="Refresh GPU State" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BtnRefreshOc_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Visual V/F Curve Preview -->
+                        <controls:VfCurveControl x:Name="VfCurvePreview" Height="118" Margin="0,0,0,10"/>
+
+                        <!-- 1-Click Quick OC Level Buttons -->
+                        <TextBlock Text="1-Click Presets (All OC Levels: 34 Gbps [+3000 VRAM] · Max Power 600W)" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="5" Margin="0,0,0,10">
+                            <Button Content="Stock&#x0a;+0 / 28G" Margin="0,0,5,0" Background="#1E293B" BorderBrush="#475569" Click="BtnQuickStock_Click"/>
+                            <Button Content="Smart UV&#x0a;+250·Cap2850" Margin="0,0,5,0" Background="#0F3D3E" BorderBrush="#34D399" Click="BtnQuickSmartUv_Click"/>
+                            <Button Content="Level 1&#x0a;+100 / 34G" Margin="0,0,5,0" Background="#0F3A4A" BorderBrush="#38BDF8" Click="BtnQuickLevel1_Click"/>
+                            <Button Content="Level 2&#x0a;+200 / 34G" Margin="0,0,5,0" Background="#1E3A5F" BorderBrush="#60A5FA" Click="BtnQuickLevel2_Click"/>
+                            <Button Content="Level 3&#x0a;+250 / 34G" Background="#4C1D4F" BorderBrush="#C084FC" Click="BtnQuickLevel3_Click"/>
+                        </UniformGrid>
+
+                        <!-- Quick VRAM Clock Selector -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="VRAM Clock Selector:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                            <UniformGrid Grid.Column="1" Columns="4">
+                                <Button Content="28 Gbps (+0)" Margin="0,0,5,0" Padding="6,4" Click="BtnVram28_Click"/>
+                                <Button Content="32 Gbps (+2000)" Margin="0,0,5,0" Padding="6,4" Click="BtnVram32_Click"/>
+                                <Button Content="33 Gbps (+2500)" Margin="0,0,5,0" Padding="6,4" Click="BtnVram33_Click"/>
+                                <Button Content="34 Gbps (+3000)" Padding="6,4" Background="#0F3A4A" BorderBrush="#38BDF8" ToolTip="Applies 34 Gbps (+6000 NVML) — verify with Alt+Shift+B A/B Benchmark" Click="BtnVram34_Click"/>
+                            </UniformGrid>
+                        </Grid>
+
+                        <!-- Profile Dropdown for Customizing -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ComboOcProfile" SelectionChanged="ComboOcProfile_SelectionChanged"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button Content="Save Sliders to Profile" Margin="0,0,6,0" Click="BtnSaveOcProfile_Click"/>
+                                <Button Content="Reset Stock" Background="#7F1D1D" BorderBrush="#F87171" Click="BtnResetOc_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Core Clock Offset -->
+                        <Grid Margin="0,0,0,2">
+                            <TextBlock Text="Core Clock Offset" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="LblCoreOffset" Text="+0 MHz" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" Foreground="#34D399" FontWeight="Bold"/>
+                        </Grid>
+                        <Slider x:Name="SliderCoreOffset" Minimum="-500" Maximum="500" TickFrequency="15" IsSnapToTickEnabled="True" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,8"/>
+
+                        <!-- Flat-Top Clock Ceiling (Smart Undervolt Cap) -->
+                        <Grid Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox x:Name="ChkClockCeiling" Content="Flat-Top Clock Ceiling (Smart UV Cap)" VerticalAlignment="Center" Checked="OcSlider_ValueChanged" Unchecked="OcSlider_ValueChanged"/>
+                            </StackPanel>
+                            <TextBlock x:Name="LblClockCeiling" Text="Uncapped" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" Foreground="#34D399" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider x:Name="SliderClockCeiling" Minimum="2400" Maximum="3150" TickFrequency="15" IsSnapToTickEnabled="True" Value="2850" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,8"/>
+
+                        <!-- Memory Clock Offset -->
+                        <Grid Margin="0,0,0,2">
+                            <TextBlock Text="VRAM Clock Offset (MSI Afterburner MHz)" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="LblMemOffset" Text="+0 MHz" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" Foreground="#38BDF8" FontWeight="Bold"/>
+                        </Grid>
+                        <Slider x:Name="SliderMemOffset" Minimum="-1000" Maximum="3000" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,8"/>
+
+                        <!-- Power Limit -->
+                        <Grid Margin="0,0,0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Power Limit" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="ChkMaxPower" Content="Max Power Budget" Margin="12,0,0,0" VerticalAlignment="Center" Checked="OcSlider_ValueChanged" Unchecked="OcSlider_ValueChanged"/>
+                            </StackPanel>
+                            <TextBlock x:Name="LblPowerLimit" Text="100% (575W)" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" Foreground="#FBBF24" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider x:Name="SliderPowerLimit" Minimum="50" Maximum="105" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,8"/>
+
+                        <!-- Fan Control -->
+                        <Grid Margin="0,0,0,2">
+                            <CheckBox x:Name="ChkAutoFan" Content="Auto Fan Speed (Driver Curve)" Checked="OcSlider_ValueChanged" Unchecked="OcSlider_ValueChanged"/>
+                            <TextBlock x:Name="LblManualFan" Text="Auto" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" Foreground="#CBD5E1"/>
+                        </Grid>
+                        <Slider x:Name="SliderManualFan" Minimum="30" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,10"/>
+
+                        <Grid Margin="0,0,0,10">
+                            <CheckBox x:Name="ChkShowOcBadge" Content="Show active OC / Throttle badge on HUD" VerticalAlignment="Center" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                            <Button x:Name="BtnApplyOc" Content="Apply Sliders Now" HorizontalAlignment="Right" Background="#0284C7" BorderBrush="#38BDF8" FontWeight="SemiBold" Padding="18,7" Click="BtnApplyOc_Click"/>
+                        </Grid>
+
+                        <Separator Background="#273348" Margin="0,2,0,10"/>
+
+                        <!-- In-Game A/B Benchmark (GDDR7 ECC & Efficiency Tester) -->
+                        <Border Background="#151D2B" BorderBrush="#273348" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="In-Game A/B Benchmark (15s · Hotkey: Alt+Shift+B)" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="Run A" Padding="8,3" Margin="0,0,4,0" Click="BtnBenchRunA_Click"/>
+                                        <Button Content="Run B" Padding="8,3" Margin="0,0,4,0" Click="BtnBenchRunB_Click"/>
+                                        <Button Content="Clear" Padding="8,3" Click="BtnBenchClear_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="LblBenchRunA" Text="Run A: Not captured (press Alt+Shift+B in-game on 32 Gbps)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8"/>
+                                <TextBlock x:Name="LblBenchRunB" Text="Run B: Not captured (switch to 34 Gbps or Smart UV, press Alt+Shift+B)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="LblBenchVerdict" Text="Tip: Detects silent GDDR7 ECC regression if 34 Gbps drops FPS vs 32 Gbps." FontSize="11" Foreground="#34D399" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Smart Automation & Safety Guardrails -->
+                        <Border Background="#151D2B" BorderBrush="#273348" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel>
+                                <TextBlock Text="Smart Automation &amp; Safety Guardrails" FontWeight="SemiBold" Foreground="#FBBF24" Margin="0,0,0,6"/>
+                                <CheckBox x:Name="ChkPerGameOc" Content="Auto-apply OC when a game launches &amp; auto-reset to Stock on Desktop" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                                <Grid Margin="0,4,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="160"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Default Game Profile:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="ComboDefaultGameOc" Grid.Column="1" SelectionChanged="AnyControlChanged"/>
+                                    <CheckBox x:Name="ChkThermalWatchdog" Grid.Column="3" Content="Auto-Stepdown >" VerticalAlignment="Center" Margin="0,0,6,0" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBox x:Name="TxtThermalCap" Width="42" Text="83"/>
+                                        <TextBlock Text=" °C GPU (10s)" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Per-Game Overrides (format: cyberpunk2077=Level 3, valorant=Smart UV):" FontSize="11" Foreground="#94A3B8"/>
+                                <TextBox x:Name="TxtPerGameMap" Margin="0,2,0,6"/>
+                                <CheckBox x:Name="ChkApplyOcStartup" Content="Apply active OC on startup (Crash-Safe Boot Guard: auto-reverts to Stock on TDR/crash)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Footer Buttons -->
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+            <Button x:Name="BtnPeekOverlay" Content="Preview / Peek Overlay Now" HorizontalAlignment="Left" Click="BtnPeekOverlay_Click"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Apply &amp; Save" Background="#0F766E" BorderBrush="#2DD4BF" Margin="0,0,8,0" Click="BtnSave_Click"/>
+                <Button Content="Close" Click="BtnClose_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

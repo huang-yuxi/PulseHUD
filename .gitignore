@@ -1,0 +1,30 @@
+# Build outputs
+bin/
+obj/
+dist/
+dist_probe/
+out/
+publish/
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results
+TestResults/
+*.trx
+*.coverage
+
+# Downloaded third-party PresentMon executable (re-fetched via scripts/setup-presentmon.ps1)
+tools/presentmon/*.exe
+tools/presentmon/version.txt
+
+# OS / Logs
+Thumbs.db
+Desktop.ini
+*.log

@@ -1,0 +1,50 @@
+# PulseHUD — Ultra-Minimal Anti-Cheat-Safe Windows Performance Overlay & RTX Tuning Utility
+
+Lightweight, borderless-fullscreen Windows 11 performance overlay powered by **Intel PresentMon v2 (ETW)**, **NVIDIA NVML**, **Win32 native per-core counters**, **LibreHardwareMonitor (PawnIO)**, and **HWiNFO64 Shared Memory** — with **zero DLL injection**.
+
+## Features
+- **Games-Only Auto-Hide (Default):** Stays hidden on Desktop, Chrome, Edge, Discord, IDEs, etc., and appears automatically when a game enters the foreground.
+- **3 Ultra-Minimal HUD Layouts + On-Demand Detailed Drawer:**
+  - `MinimalBar`: Single-line pill (`FPS · AVG · 1% Low · Bottleneck Badge | GPU Load/Temp/Power/VRAM | CPU Load/Temp/Power | RAM | OC Badge | FrameTime Sparkline`)
+  - `CornerBlock`: Compact translucent corner card with utilization bars, `FPS / AVG / 1% Low`, bottleneck readout, and 24-core micro-bar strip
+  - `GraphHud`: Live FrameTime stutter sparkline, Power sparkline, Bottleneck badge, and Per-Core load bars
+  - `DetailedDrawer`: On-demand inspector (`Alt+Shift+D`) with full per-core grid, 1%/0.1% lows, GPU/CPU busy breakdown, clocks/fan/throttle, Disk/Net I/O, Top processes, and pinned sensors
+- **Live Bottleneck Indicator:** Uses PresentMon v2 `GPUBusy` + `CPUBusy` vs `FrameTime` to show real-time `GPU-BND`, `CPU-BND`, `FPS-CAP`, or `BAL` status.
+- **Post-Game Session Summary Popup:** Automatically records FPS, 1% lows, stutters, GPU/CPU power draw, energy (Wh), temperatures, and bottleneck split across your entire session (ignoring brief Alt-Tabs and triggering only when the game `.exe` exits), with interactive zoomable/hoverable timeline charts, session history, and CSV export.
+- **Smart NVIDIA NVML Quick OC & V/F Curve Tuning (RTX 5090 / Blackwell Ready):**
+  - 1-click presets (`Stock`, `Smart UV` with NVML Shift + Flat-Top Clock Ceiling, `Level 1/2/3`) + quick `28 / 32 / 33 / 34 Gbps` VRAM clock selector (1:1 MSI Afterburner MHz units)
+  - Live visual V/F curve preview, optional **Per-Game Auto-OC + Auto-Stock on Desktop**, **Thermal Auto-Stepdown**, and **Crash-Safe Boot Guard**
+  - Built-in **15s In-Game A/B Benchmark (`Alt+Shift+B`)** with automatic GDDR7 silent ECC regression detection
+- **Deep Metrics Sensor Browser:** Right-click Tray Icon → **Settings & Sensor Browser** to search and pin any sensor from NVML, LibreHardwareMonitor (PawnIO), or HWiNFO64 Shared Memory.
+- **1-Click Start with Windows (Elevated, No UAC):** Built-in Windows Task Scheduler toggle in both Tray Menu and Settings.
+
+## Default Hotkeys
+| Hotkey | Action |
+|---|---|
+| `Alt + Shift + H` | Toggle visibility (or Peek on desktop while in Games-Only mode) |
+| `Ctrl + Alt + O` / `Alt + Shift + O` | Quick-cycle layout in-game (`MinimalBar` → `CornerBlock` → `GraphHud`) |
+| `Alt + Shift + D` | Toggle on-demand **Detailed Inspector Drawer** |
+| `Alt + Shift + L` | Toggle **Drag / Unlock Mode** (click-through off so you can move the overlay) |
+| `Alt + Shift + B` | Run 15-second **In-Game A/B Benchmark** (FPS, 1% Low, Power, GDDR7 ECC regression check) |
+
+*(Click any hotkey field in **Settings → Hotkeys & Rules** and press any single key or combo to rebind instantly.)*
+
+## Building & Running from Source
+Prerequisites: **.NET 10 SDK** on Windows 10/11 x64.
+
+```powershell
+# 1. Download Intel's official standalone PresentMon v2 console binary into tools/presentmon/
+.\scripts\setup-presentmon.ps1
+
+# 2. Build & run unit tests
+dotnet build .\PulseHUD.sln -c Release
+dotnet test .\PulseHUD.sln -c Release
+
+# 3. Launch (run from an elevated terminal or use Tray -> Restart as Admin for ETW FPS + CPU temps + NVML OC)
+.\src\PulseHUD.App\bin\Release\net10.0-windows\PulseHUD.exe --peek
+```
+
+### Diagnostics Mode
+```powershell
+.\src\PulseHUD.App\bin\Release\net10.0-windows\PulseHUD.exe --diagnostics
+```

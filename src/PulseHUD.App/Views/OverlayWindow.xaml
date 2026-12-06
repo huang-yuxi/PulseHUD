@@ -1,0 +1,385 @@
+<Window x:Class="PulseHUD.App.Views.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:PulseHUD.App.Controls"
+        Title="PulseHUD Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        MouseLeftButtonDown="OverlayWindow_MouseLeftButtonDown">
+
+    <Window.Resources>
+        <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Lucida Console, Courier New</FontFamily>
+        <FontFamily x:Key="UiFont">Segoe UI Variable, Segoe UI, Arial</FontFamily>
+
+        <Style x:Key="LabelText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="ValText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="DimValText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootScaleGrid">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="HudScaleTransform" ScaleX="1.0" ScaleY="1.0"/>
+        </Grid.LayoutTransform>
+
+        <StackPanel Orientation="Vertical" Margin="2">
+
+            <!-- Drag/Edit Mode Banner (hidden when locked) -->
+            <Border x:Name="DragModeBanner"
+                    Visibility="Collapsed"
+                    Background="#E60284C7"
+                    CornerRadius="5"
+                    Padding="8,2"
+                    Margin="0,0,0,4"
+                    HorizontalAlignment="Left">
+                <TextBlock x:Name="DragModeHintText"
+                           Text="DRAG TO MOVE · ALT+SHIFT+L TO LOCK"
+                           Foreground="White"
+                           FontFamily="{StaticResource UiFont}"
+                           FontSize="9.5"
+                           FontWeight="Bold"/>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- MODE 1: ULTRA-MINIMAL HORIZONTAL BAR                      -->
+            <!-- ========================================================= -->
+            <Border x:Name="MinimalBarBorder"
+                    CornerRadius="7"
+                    BorderThickness="1"
+                    Padding="10,4"
+                    HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- FPS + AVG + 1% Low + Live Bottleneck Segment (always visible in compact layout) -->
+                    <StackPanel x:Name="BarFpsGroup" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="BarFpsVal" Style="{StaticResource ValText}" FontSize="12.5" FontWeight="Bold" Text="---"/>
+                        <TextBlock x:Name="BarFpsLbl" Style="{StaticResource LabelText}" Text=" FPS" Margin="1,1,0,0"/>
+                        <TextBlock x:Name="BarAvgVal" Style="{StaticResource DimValText}" Text="  AVG ---" Margin="4,0,0,0"/>
+                        <TextBlock x:Name="BarLowVal" Style="{StaticResource DimValText}" Text="  1% ---" Margin="4,0,0,0"/>
+                        <Border x:Name="BarBottleneckBadge" Visibility="Collapsed" CornerRadius="4" Padding="5,1" Margin="6,0,0,0">
+                            <TextBlock x:Name="BarBottleneckText" Style="{StaticResource LabelText}" FontSize="9" Text="GPU"/>
+                        </Border>
+                        <Rectangle x:Name="BarDiv0" Width="1" Height="13" Margin="9,0"/>
+                    </StackPanel>
+
+                    <!-- GPU Segment -->
+                    <TextBlock x:Name="BarGpuLbl" Style="{StaticResource LabelText}" Text="GPU" Margin="0,0,5,0"/>
+                    <TextBlock x:Name="BarGpuLoad" Style="{StaticResource ValText}" Text="--%"/>
+                    <TextBlock x:Name="BarGpuTemp" Style="{StaticResource ValText}" Text=" --°C" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarGpuPower" Style="{StaticResource DimValText}" Text=" ---W" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarGpuVram" Style="{StaticResource DimValText}" Text=" --.-G" Margin="5,0,0,0"/>
+
+                    <Rectangle x:Name="BarDiv1" Width="1" Height="13" Margin="9,0"/>
+
+                    <!-- CPU Segment -->
+                    <TextBlock x:Name="BarCpuLbl" Style="{StaticResource LabelText}" Text="CPU" Margin="0,0,5,0"/>
+                    <TextBlock x:Name="BarCpuLoad" Style="{StaticResource ValText}" Text="--%"/>
+                    <TextBlock x:Name="BarCpuTemp" Style="{StaticResource ValText}" Text=" --°C" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarCpuPower" Style="{StaticResource DimValText}" Text=" --W" Margin="5,0,0,0"/>
+
+                    <Rectangle x:Name="BarDiv2" Width="1" Height="13" Margin="9,0"/>
+
+                    <!-- RAM Segment -->
+                    <TextBlock x:Name="BarRamLbl" Style="{StaticResource LabelText}" Text="RAM" Margin="0,0,5,0"/>
+                    <TextBlock x:Name="BarRamVal" Style="{StaticResource ValText}" Text="--.-G"/>
+
+                    <!-- Optional Pinned Sensors inline -->
+                    <StackPanel x:Name="BarPinnedContainer" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed"/>
+
+                    <!-- Optional OC / Throttle Status Badge -->
+                    <Border x:Name="BarOcBadge" Visibility="Collapsed" CornerRadius="4" Padding="5,1" Margin="8,0,0,0" Background="#2838BDF8">
+                        <TextBlock x:Name="BarOcBadgeText" Style="{StaticResource LabelText}" FontSize="9.5" Text="L1 · 32G"/>
+                    </Border>
+
+                    <!-- Optional Inline FrameTime Sparkline -->
+                    <StackPanel x:Name="BarSparkGroup" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Rectangle x:Name="BarDiv3" Width="1" Height="13" Margin="9,0"/>
+                        <controls:SparklineControl x:Name="BarSparkline" Width="54" Height="15"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- MODE 2: COMPACT CORNER TELEMETRY BLOCK                    -->
+            <!-- ========================================================= -->
+            <Border x:Name="CornerBlockBorder"
+                    Visibility="Collapsed"
+                    CornerRadius="9"
+                    BorderThickness="1"
+                    Padding="11,8"
+                    Width="252"
+                    HorizontalAlignment="Left">
+                <StackPanel>
+                    <!-- FPS Header -->
+                    <Grid x:Name="CornerFpsRow" Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="CornerFpsVal" Style="{StaticResource ValText}" FontSize="19" FontWeight="Bold" Text="---"/>
+                            <TextBlock x:Name="CornerFpsLbl" Style="{StaticResource LabelText}" Text=" FPS" Margin="2,0,0,2" VerticalAlignment="Bottom"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock x:Name="CornerLowVal" Style="{StaticResource DimValText}" Text="1% --- · --.-ms" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="CornerProcVal" Style="{StaticResource LabelText}" FontSize="9" Text="Idle" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- GPU Row -->
+                    <Grid Margin="0,2,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CornerGpuLbl" Style="{StaticResource LabelText}" Text="GPU"/>
+                        <TextBlock x:Name="CornerGpuMain" Grid.Column="1" Style="{StaticResource ValText}" Text="--%  --°C"/>
+                        <TextBlock x:Name="CornerGpuSub" Grid.Column="2" Style="{StaticResource DimValText}" Text="---W  --.-G"/>
+                    </Grid>
+                    <ProgressBar x:Name="CornerGpuBar" Height="3" Minimum="0" Maximum="100" Value="0" BorderThickness="0" Background="#24FFFFFF" Margin="0,1,0,6"/>
+
+                    <!-- CPU Row -->
+                    <Grid Margin="0,1,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CornerCpuLbl" Style="{StaticResource LabelText}" Text="CPU"/>
+                        <TextBlock x:Name="CornerCpuMain" Grid.Column="1" Style="{StaticResource ValText}" Text="--%  --°C"/>
+                        <TextBlock x:Name="CornerCpuSub" Grid.Column="2" Style="{StaticResource DimValText}" Text="--W"/>
+                    </Grid>
+                    <controls:CoreLoadBarsControl x:Name="CornerCoreBars" Height="13" Margin="0,2,0,6"/>
+
+                    <!-- RAM Row -->
+                    <Grid Margin="0,1,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CornerRamLbl" Style="{StaticResource LabelText}" Text="RAM"/>
+                        <TextBlock x:Name="CornerRamMain" Grid.Column="1" Style="{StaticResource ValText}" Text="--.- / --.- GB"/>
+                        <TextBlock x:Name="CornerRamPct" Grid.Column="2" Style="{StaticResource DimValText}" Text="--%"/>
+                    </Grid>
+                    <ProgressBar x:Name="CornerRamBar" Height="3" Minimum="0" Maximum="100" Value="0" BorderThickness="0" Background="#24FFFFFF" Margin="0,1,0,2"/>
+
+                    <!-- Pinned Sensors -->
+                    <StackPanel x:Name="CornerPinnedContainer" Margin="0,5,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- MODE 3: MINI-GRAPH HUD                                    -->
+            <!-- ========================================================= -->
+            <Border x:Name="GraphHudBorder"
+                    Visibility="Collapsed"
+                    CornerRadius="9"
+                    BorderThickness="1"
+                    Padding="11,9"
+                    Width="282"
+                    HorizontalAlignment="Left">
+                <StackPanel>
+                    <!-- Frame Time Graph Header -->
+                    <Grid Margin="0,0,0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="GraphFpsVal" Style="{StaticResource ValText}" FontSize="17" FontWeight="Bold" Text="---"/>
+                            <TextBlock x:Name="GraphFpsLbl" Style="{StaticResource LabelText}" Text=" FPS" Margin="2,0,0,1" VerticalAlignment="Bottom"/>
+                            <Border x:Name="GraphBottleneckBadge" Visibility="Collapsed" CornerRadius="4" Padding="5,1" Margin="6,0,0,2" VerticalAlignment="Bottom">
+                                <TextBlock x:Name="GraphBottleneckText" Style="{StaticResource LabelText}" FontSize="9" Text="GPU-BND"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="GraphFrameSub" Grid.Column="2" Style="{StaticResource DimValText}" Text="1% --- · --.-ms" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Frame Time Sparkline -->
+                    <Border x:Name="GraphFrameSparkCard" CornerRadius="5" Padding="4,3" Margin="0,0,0,7">
+                        <controls:SparklineControl x:Name="GraphFrameSparkline" Height="34"/>
+                    </Border>
+
+                    <!-- Core Telemetry Summary Row -->
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="GraphGpuLbl" Style="{StaticResource LabelText}" FontSize="9" Text="GPU"/>
+                            <TextBlock x:Name="GraphGpuLine1" Style="{StaticResource ValText}" Text="--%  --°C"/>
+                            <TextBlock x:Name="GraphGpuLine2" Style="{StaticResource DimValText}" FontSize="10" Text="---W · --.-G"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                            <TextBlock x:Name="GraphCpuLbl" Style="{StaticResource LabelText}" FontSize="9" Text="CPU"/>
+                            <TextBlock x:Name="GraphCpuLine1" Style="{StaticResource ValText}" Text="--%  --°C"/>
+                            <TextBlock x:Name="GraphCpuLine2" Style="{StaticResource DimValText}" FontSize="10" Text="--W"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="8,0,0,0" HorizontalAlignment="Right">
+                            <TextBlock x:Name="GraphRamLbl" Style="{StaticResource LabelText}" FontSize="9" Text="RAM" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="GraphRamLine1" Style="{StaticResource ValText}" Text="--.-G" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="GraphRamLine2" Style="{StaticResource DimValText}" FontSize="10" Text="--%" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Power Sparkline -->
+                    <Grid Margin="0,0,0,2">
+                        <TextBlock x:Name="GraphPowerLbl" Style="{StaticResource LabelText}" FontSize="9" Text="TOTAL POWER (GPU + CPU)"/>
+                        <TextBlock x:Name="GraphPowerVal" Style="{StaticResource DimValText}" FontSize="10" Text="--- W" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <Border x:Name="GraphPowerSparkCard" CornerRadius="5" Padding="4,2" Margin="0,0,0,7">
+                        <controls:SparklineControl x:Name="GraphPowerSparkline" Height="22"/>
+                    </Border>
+
+                    <!-- Per-Core 24-Core Visualizer -->
+                    <Grid Margin="0,0,0,2">
+                        <TextBlock x:Name="GraphCoresLbl" Style="{StaticResource LabelText}" FontSize="9" Text="PER-CORE LOAD"/>
+                        <TextBlock x:Name="GraphCoresCount" Style="{StaticResource DimValText}" FontSize="9.5" Text="24T" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <controls:CoreLoadBarsControl x:Name="GraphCoreBars" Height="18"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- A/B BENCHMARK PROGRESS & VERDICT BANNER (Alt+Shift+B)     -->
+            <!-- ========================================================= -->
+            <Border x:Name="BenchmarkBanner"
+                    Visibility="Collapsed"
+                    Background="#E60F172A"
+                    BorderBrush="#38BDF8"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="9,4"
+                    Margin="0,5,0,0"
+                    HorizontalAlignment="Left">
+                <TextBlock x:Name="BenchmarkBannerText"
+                           Style="{StaticResource ValText}"
+                           FontSize="10.5"
+                           Foreground="#38BDF8"
+                           Text="BENCH RUN A · 15s left"/>
+            </Border>
+
+            <!-- ========================================================= -->
+            <!-- ON-DEMAND DETAILED INSPECTOR DRAWER (Alt+Shift+D)         -->
+            <!-- ========================================================= -->
+            <Border x:Name="DetailedDrawerBorder"
+                    Visibility="Collapsed"
+                    CornerRadius="9"
+                    BorderThickness="1"
+                    Padding="12,10"
+                    Margin="0,6,0,0"
+                    Width="440"
+                    HorizontalAlignment="Left">
+                <StackPanel>
+                    <!-- Header -->
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock x:Name="DetailHeaderTitle" Style="{StaticResource LabelText}" FontSize="11" Text="DETAILED TELEMETRY"/>
+                        <TextBlock x:Name="DetailHeaderStatus" Style="{StaticResource DimValText}" FontSize="9.5" HorizontalAlignment="Right" Text="PresentMon · NVML"/>
+                    </Grid>
+
+                    <!-- Frame Pacing + Deep GPU 2-column grid -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="DetailFrameCard" CornerRadius="6" Padding="8,6">
+                            <StackPanel>
+                                <TextBlock x:Name="DetailFrameHdr" Style="{StaticResource SectionHeader}" Text="FRAME PACING (PRESENTMON)"/>
+                                <TextBlock x:Name="DetailFpsLine" Style="{StaticResource ValText}" FontSize="11" Text="FPS: ---  (1%: --- · 0.1%: ---)"/>
+                                <TextBlock x:Name="DetailFtLine" Style="{StaticResource DimValText}" FontSize="10" Text="Frame: --.-ms · GPU Busy: --.-ms" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="DetailModeLine" Style="{StaticResource DimValText}" FontSize="10" Text="Mode: Idle" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="DetailTargetLine" Style="{StaticResource DimValText}" FontSize="10" Text="App: --" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="DetailGpuCard" Grid.Column="2" CornerRadius="6" Padding="8,6">
+                            <StackPanel>
+                                <TextBlock x:Name="DetailGpuHdr" Style="{StaticResource SectionHeader}" Text="GPU DETAILS"/>
+                                <TextBlock x:Name="DetailGpuName" Style="{StaticResource ValText}" FontSize="10.5" Text="NVIDIA GPU" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="DetailGpuClocks" Style="{StaticResource DimValText}" FontSize="10" Text="Core: ----MHz · Mem: ----MHz" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="DetailGpuPower" Style="{StaticResource DimValText}" FontSize="10" Text="Power: --- / ---W · Fan: --%" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="DetailGpuThrottle" Style="{StaticResource DimValText}" FontSize="10" Text="Throttle: None" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Per-Core Breakdown Grid -->
+                    <Border x:Name="DetailCoresCard" CornerRadius="6" Padding="8,6" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock x:Name="DetailCpuHdr" Style="{StaticResource SectionHeader}" Margin="0" Text="CPU PER-CORE LOAD"/>
+                                <TextBlock x:Name="DetailCpuMeta" Style="{StaticResource DimValText}" FontSize="9.5" HorizontalAlignment="Right" Text="Clock: ----MHz · Source: --"/>
+                            </Grid>
+                            <UniformGrid x:Name="DetailCoresGrid" Columns="6"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- I/O + Top Processes + Pinned Sensors -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border x:Name="DetailIoCard" CornerRadius="6" Padding="8,6">
+                            <StackPanel>
+                                <TextBlock x:Name="DetailIoHdr" Style="{StaticResource SectionHeader}" Text="SYSTEM I/O &amp; TOP PROCS"/>
+                                <TextBlock x:Name="DetailDiskLine" Style="{StaticResource DimValText}" FontSize="10" Text="Disk: R 0.0 · W 0.0 MB/s"/>
+                                <TextBlock x:Name="DetailNetLine" Style="{StaticResource DimValText}" FontSize="10" Text="Net: ↓ 0.0 · ↑ 0.0 Mbps" Margin="0,2,0,4"/>
+                                <StackPanel x:Name="DetailTopProcsList"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="DetailPinnedCard" Grid.Column="2" CornerRadius="6" Padding="8,6">
+                            <StackPanel>
+                                <TextBlock x:Name="DetailPinnedHdr" Style="{StaticResource SectionHeader}" Text="PINNED SENSORS"/>
+                                <StackPanel x:Name="DetailPinnedList"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Grid>
+</Window>
