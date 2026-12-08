@@ -199,8 +199,9 @@ public sealed class TelemetryAggregator : IDisposable
         double? cpuTemp = hwBatch?.CpuPackageTempC ?? lhmBatch?.CpuPackageTempC;
         float[] coreTemps = (hwBatch?.PerCoreTempsC.Length > 0 ? hwBatch.PerCoreTempsC : lhmBatch?.PerCoreTempsC) ?? Array.Empty<float>();
         double? cpuPower = hwBatch?.CpuPackagePowerWatts ?? lhmBatch?.CpuPackagePowerWatts;
-        double? avgClock = hwBatch?.AvgCpuClockMhz ?? lhmBatch?.AvgCpuClockMhz;
-        double? maxClock = hwBatch?.MaxCpuClockMhz ?? lhmBatch?.MaxCpuClockMhz;
+        double? nativeCpuClock = _win32.PollCpuClockMhz();
+        double? avgClock = hwBatch?.AvgCpuClockMhz ?? lhmBatch?.AvgCpuClockMhz ?? nativeCpuClock;
+        double? maxClock = hwBatch?.MaxCpuClockMhz ?? lhmBatch?.MaxCpuClockMhz ?? nativeCpuClock;
         string tempSource = hwBatch?.CpuPackageTempC.HasValue == true
             ? "HWiNFO64"
             : (lhmBatch?.CpuPackageTempC.HasValue == true ? "LibreHardwareMonitor" : "Unavailable");

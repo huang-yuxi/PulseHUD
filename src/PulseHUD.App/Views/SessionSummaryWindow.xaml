@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:PulseHUD.App.Controls"
         Title="PulseHUD — Post-Game Session Summary"
-        Width="860"
-        Height="680"
-        MinWidth="740"
-        MinHeight="560"
+        Width="900"
+        Height="760"
+        MinWidth="760"
+        MinHeight="620"
         WindowStartupLocation="CenterScreen"
         Background="#0B1018"
         Foreground="#F1F5F9"
@@ -75,17 +75,17 @@
 
             <Border Style="{StaticResource KpiCard}">
                 <StackPanel>
-                    <TextBlock Text="GPU POWER" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="KpiPower" Text="--- W" FontFamily="{StaticResource MonoFont}" FontSize="20" FontWeight="Bold" Foreground="#FBBF24"/>
-                    <TextBlock x:Name="KpiPowerSub" Text="Peak ---W · --- Wh" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
+                    <TextBlock Text="POWER (GPU / CPU)" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="KpiPower" Text="-- / --W" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="Bold" Foreground="#FBBF24" Margin="0,2,0,1"/>
+                    <TextBlock x:Name="KpiPowerSub" Text="Pk ---/---W · -- Wh" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource KpiCard}">
                 <StackPanel>
-                    <TextBlock Text="PEAK TEMPS" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="KpiTemps" Text="--°C" FontFamily="{StaticResource MonoFont}" FontSize="20" FontWeight="Bold" Foreground="#F87171"/>
-                    <TextBlock x:Name="KpiTempsSub" Text="Avg --°C · CPU --°C" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
+                    <TextBlock Text="PEAK TEMPS (G / C)" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="KpiTemps" Text="--° / --°C" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="Bold" Foreground="#F87171" Margin="0,2,0,1"/>
+                    <TextBlock x:Name="KpiTempsSub" Text="Avg --°C / --°C" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
                 </StackPanel>
             </Border>
 
@@ -99,9 +99,9 @@
 
             <Border Style="{StaticResource KpiCard}">
                 <StackPanel>
-                    <TextBlock Text="GPU CLOCK / VRAM" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="KpiClock" Text="---- MHz" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="Bold" Foreground="#A78BFA" Margin="0,2,0,1"/>
-                    <TextBlock x:Name="KpiVram" Text="Peak VRAM --.- GB" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
+                    <TextBlock Text="CLOCKS (GPU / CPU)" FontSize="10" Foreground="#94A3B8" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="KpiClock" Text="---- / ----" FontFamily="{StaticResource MonoFont}" FontSize="15.5" FontWeight="Bold" Foreground="#A78BFA" Margin="0,3,0,2"/>
+                    <TextBlock x:Name="KpiVram" Text="MHz · VRAM --.-GB" FontFamily="{StaticResource MonoFont}" FontSize="9.5" Foreground="#94A3B8"/>
                 </StackPanel>
             </Border>
 
@@ -137,10 +137,11 @@
                       Grid.Row="3"
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ChartsStack" Width="804">
-                <controls:SessionTimelineChartControl x:Name="ChartFps" Height="132" Margin="0,0,0,8"/>
-                <controls:SessionTimelineChartControl x:Name="ChartPower" Height="124" Margin="0,0,0,8"/>
-                <controls:SessionTimelineChartControl x:Name="ChartTemps" Height="124"/>
+            <StackPanel x:Name="ChartsStack" Width="844">
+                <controls:SessionTimelineChartControl x:Name="ChartFps" Height="118" Margin="0,0,0,7"/>
+                <controls:SessionTimelineChartControl x:Name="ChartPower" Height="112" Margin="0,0,0,7"/>
+                <controls:SessionTimelineChartControl x:Name="ChartClocks" Height="112" Margin="0,0,0,7"/>
+                <controls:SessionTimelineChartControl x:Name="ChartTemps" Height="112"/>
             </StackPanel>
         </ScrollViewer>
 

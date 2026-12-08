@@ -67,6 +67,7 @@ public sealed class OverlayConfig
     public bool ShowOnePercentLows { get; set; } = true;
     public bool ShowBottleneckIndicator { get; set; } = true;
     public bool ShowPowerDraw { get; set; } = true;
+    public bool ShowClocks { get; set; } = true;
     public bool ShowVram { get; set; } = true;
 
     public List<string> PinnedSensorIds { get; set; } = new();

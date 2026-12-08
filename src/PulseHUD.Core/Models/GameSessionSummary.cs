@@ -12,7 +12,8 @@ public sealed record SessionSamplePoint(
     int GpuClockMhz,
     float VramUsedGb,
     BottleneckKind Bottleneck,
-    bool IsStutter
+    bool IsStutter,
+    int CpuClockMhz = 0
 );
 
 public sealed record GameSessionSummary(
@@ -43,7 +44,10 @@ public sealed record GameSessionSummary(
     double GpuBoundPct,
     double CpuBoundPct,
     double FpsCappedPct,
-    List<SessionSamplePoint> Timeline
+    List<SessionSamplePoint> Timeline,
+    double PeakGpuClockMhz = 0,
+    double AvgCpuClockMhz = 0,
+    double PeakCpuClockMhz = 0
 )
 {
     public string FormattedDuration

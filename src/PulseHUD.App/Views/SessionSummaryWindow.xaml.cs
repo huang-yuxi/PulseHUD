@@ -25,11 +25,13 @@ public partial class SessionSummaryWindow : Window
         _onAutoPopupChanged = onAutoPopupChanged;
 
         ChartFps.Configure("FRAME RATE & 1% LOW (Red dots = stutters)", "", "FPS", MediaColor.FromRgb(52, 211, 153), "1% Low", MediaColor.FromRgb(56, 189, 248), minFloor: 0, minCeiling: 60);
-        ChartPower.Configure("POWER DRAW", "W", "GPU W", MediaColor.FromRgb(251, 191, 36), "CPU W", MediaColor.FromRgb(167, 139, 250), minFloor: 0, minCeiling: 200);
-        ChartTemps.Configure("TEMPERATURES", "°C", "GPU °C", MediaColor.FromRgb(248, 113, 113), "CPU °C", MediaColor.FromRgb(56, 189, 248), minFloor: 20, minCeiling: 85);
+        ChartPower.Configure("POWER DRAW (GPU + CPU)", "W", "GPU W", MediaColor.FromRgb(251, 191, 36), "CPU W", MediaColor.FromRgb(167, 139, 250), minFloor: 0, minCeiling: 200);
+        ChartClocks.Configure("CLOCK SPEEDS (GPU + CPU)", "MHz", "GPU MHz", MediaColor.FromRgb(56, 189, 248), "CPU MHz", MediaColor.FromRgb(52, 211, 153), minFloor: 0, minCeiling: 3000);
+        ChartTemps.Configure("TEMPERATURES (GPU + CPU)", "°C", "GPU °C", MediaColor.FromRgb(248, 113, 113), "CPU °C", MediaColor.FromRgb(56, 189, 248), minFloor: 20, minCeiling: 85);
 
         ChartFps.HoverIndexChanged += SyncHoverAcrossCharts;
         ChartPower.HoverIndexChanged += SyncHoverAcrossCharts;
+        ChartClocks.HoverIndexChanged += SyncHoverAcrossCharts;
         ChartTemps.HoverIndexChanged += SyncHoverAcrossCharts;
 
         SizeChanged += (_, _) => UpdateChartZoomWidth();
@@ -62,12 +64,18 @@ public partial class SessionSummaryWindow : Window
         KpiAvgFps.Text = s.AvgFps > 0 ? $"{s.AvgFps:F0}" : "---";
         KpiLows.Text = s.AvgFps > 0 ? $"1%: {s.OnePercentLowFps:F0} · 0.1%: {s.PointOnePercentLowFps:F0}" : "No FPS data";
 
-        KpiPower.Text = $"{s.AvgGpuPowerWatts:F0} W";
-        KpiPowerSub.Text = $"Peak {s.PeakGpuPowerWatts:F0}W · {s.TotalEnergyWh:F1} Wh";
+        KpiPower.Text = s.AvgCpuPowerWatts > 0.5
+            ? $"{s.AvgGpuPowerWatts:F0} / {s.AvgCpuPowerWatts:F0}W"
+            : $"{s.AvgGpuPowerWatts:F0} W";
+        KpiPowerSub.Text = s.PeakCpuPowerWatts > 0.5
+            ? $"Pk {s.PeakGpuPowerWatts:F0}/{s.PeakCpuPowerWatts:F0}W · {s.TotalEnergyWh:F0}Wh"
+            : $"Peak {s.PeakGpuPowerWatts:F0}W · {s.TotalEnergyWh:F1} Wh";
 
-        KpiTemps.Text = $"{s.PeakGpuTempC:F0}°C";
-        KpiTempsSub.Text = s.PeakCpuTempC > 0
-            ? $"Avg {s.AvgGpuTempC:F0}°C · CPU {s.PeakCpuTempC:F0}°C"
+        KpiTemps.Text = s.PeakCpuTempC > 0.5
+            ? $"{s.PeakGpuTempC:F0}° / {s.PeakCpuTempC:F0}°C"
+            : $"{s.PeakGpuTempC:F0}°C";
+        KpiTempsSub.Text = s.AvgCpuTempC > 0.5
+            ? $"Avg {s.AvgGpuTempC:F0}°C / {s.AvgCpuTempC:F0}°C"
             : $"Avg {s.AvgGpuTempC:F0}°C · CPU N/A";
 
         KpiBottleneck.Text = s.GpuBoundPct >= s.CpuBoundPct
@@ -75,8 +83,12 @@ public partial class SessionSummaryWindow : Window
             : $"CPU {s.CpuBoundPct:F0}%";
         KpiBottleneckSub.Text = $"GPU {s.GpuBoundPct:F0}% · CPU {s.CpuBoundPct:F0}% · Cap {s.FpsCappedPct:F0}%";
 
-        KpiClock.Text = $"{s.AvgGpuClockMhz:F0} MHz";
-        KpiVram.Text = $"Peak VRAM {s.PeakVramGb:F1} GB";
+        KpiClock.Text = s.AvgCpuClockMhz > 100
+            ? $"{s.AvgGpuClockMhz:F0} / {s.AvgCpuClockMhz:F0}"
+            : $"{s.AvgGpuClockMhz:F0} MHz";
+        KpiVram.Text = s.AvgCpuClockMhz > 100
+            ? $"MHz · VRAM {s.PeakVramGb:F1} GB"
+            : $"Peak VRAM {s.PeakVramGb:F1} GB";
 
         KpiStutters.Text = s.StutterCount.ToString();
         KpiFpsRange.Text = s.AvgFps > 0 ? $"Min {s.MinFps:F0} · Max {s.MaxFps:F0}" : "--";
@@ -84,28 +96,33 @@ public partial class SessionSummaryWindow : Window
         var ts = s.Timeline.Select(p => p.ElapsedSeconds).ToArray();
         ChartFps.SetData(ts, s.Timeline.Select(p => p.Fps).ToArray(), s.Timeline.Select(p => p.OnePercentLowFps).ToArray(), s.Timeline.Select(p => p.IsStutter).ToArray());
         ChartPower.SetData(ts, s.Timeline.Select(p => p.GpuPowerWatts).ToArray(), s.Timeline.Select(p => p.CpuPowerWatts).ToArray());
+        ChartClocks.SetData(ts, s.Timeline.Select(p => (float)p.GpuClockMhz).ToArray(), s.Timeline.Select(p => (float)p.CpuClockMhz).ToArray());
         ChartTemps.SetData(ts, s.Timeline.Select(p => p.GpuTempC).ToArray(), s.Timeline.Select(p => p.CpuTempC).ToArray());
 
         UpdateChartZoomWidth();
-        TxtScrubReadout.Text = "Hover over any timeline chart below to inspect timestamped FPS, Power Draw, and Temperatures.";
+        TxtScrubReadout.Text = "Hover over any timeline chart below to scrub timestamped FPS, Power, Clocks, and Temperatures.";
     }
 
     private void SyncHoverAcrossCharts(int index)
     {
         ChartFps.SetHoveredIndex(index);
         ChartPower.SetHoveredIndex(index);
+        ChartClocks.SetHoveredIndex(index);
         ChartTemps.SetHoveredIndex(index);
 
         if (_current == null || index < 0 || index >= _current.Timeline.Count)
         {
-            TxtScrubReadout.Text = "Hover over any timeline chart below to inspect timestamped FPS, Power Draw, and Temperatures.";
+            TxtScrubReadout.Text = "Hover over any timeline chart below to scrub timestamped FPS, Power, Clocks, and Temperatures.";
             return;
         }
 
         var pt = _current.Timeline[index];
         var ts = TimeSpan.FromSeconds(Math.Max(0, pt.ElapsedSeconds));
         string timeStr = ts.TotalHours >= 1 ? $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}" : $"{ts.Minutes:D2}:{ts.Seconds:D2}";
-        string cpuStr = pt.CpuTempC > 0 ? $" · CPU {pt.CpuTempC:F0}°C/{pt.CpuPowerWatts:F0}W" : "";
+        string cpuClk = pt.CpuClockMhz > 0 ? $" {pt.CpuClockMhz}MHz" : "";
+        string cpuStr = pt.CpuTempC > 0 || pt.CpuPowerWatts > 0 || pt.CpuClockMhz > 0
+            ? $" · CPU {pt.CpuPowerWatts:F0}W {pt.CpuTempC:F0}°C{cpuClk}"
+            : "";
         string bnStr = pt.Bottleneck != BottleneckKind.None ? $" · {pt.Bottleneck}" : "";
         TxtScrubReadout.Text = $"[{timeStr}]  {pt.Fps:F0} FPS (1% {pt.OnePercentLowFps:F0}) · GPU {pt.GpuPowerWatts:F0}W {pt.GpuTempC:F0}°C {pt.GpuClockMhz}MHz{cpuStr}{bnStr}";
     }

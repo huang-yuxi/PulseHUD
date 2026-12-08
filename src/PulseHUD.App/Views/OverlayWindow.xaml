@@ -98,7 +98,8 @@
                     <TextBlock x:Name="BarGpuLoad" Style="{StaticResource ValText}" Text="--%"/>
                     <TextBlock x:Name="BarGpuTemp" Style="{StaticResource ValText}" Text=" --°C" Margin="5,0,0,0"/>
                     <TextBlock x:Name="BarGpuPower" Style="{StaticResource DimValText}" Text=" ---W" Margin="5,0,0,0"/>
-                    <TextBlock x:Name="BarGpuVram" Style="{StaticResource DimValText}" Text=" --.-G" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarGpuClock" Style="{StaticResource DimValText}" Text=" ----MHz" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarGpuVram" Style="{StaticResource DimValText}" Text=" --.-GB" Margin="5,0,0,0"/>
 
                     <Rectangle x:Name="BarDiv1" Width="1" Height="13" Margin="9,0"/>
 
@@ -107,6 +108,7 @@
                     <TextBlock x:Name="BarCpuLoad" Style="{StaticResource ValText}" Text="--%"/>
                     <TextBlock x:Name="BarCpuTemp" Style="{StaticResource ValText}" Text=" --°C" Margin="5,0,0,0"/>
                     <TextBlock x:Name="BarCpuPower" Style="{StaticResource DimValText}" Text=" --W" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="BarCpuClock" Style="{StaticResource DimValText}" Text=" -.-GHz" Margin="5,0,0,0"/>
 
                     <Rectangle x:Name="BarDiv2" Width="1" Height="13" Margin="9,0"/>
 

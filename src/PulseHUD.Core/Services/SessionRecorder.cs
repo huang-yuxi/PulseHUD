@@ -149,15 +149,15 @@ public sealed class SessionRecorder
     public static void ExportToCsv(GameSessionSummary session, string outputPath)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("ElapsedSeconds,FPS,OnePercentLowFPS,FrameTimeMs,GpuPowerW,CpuPowerW,GpuTempC,CpuTempC,GpuClockMHz,VramUsedGB,Bottleneck,IsStutter");
+        sb.AppendLine("ElapsedSeconds,FPS,OnePercentLowFPS,FrameTimeMs,GpuPowerW,CpuPowerW,GpuTempC,CpuTempC,GpuClockMHz,CpuClockMHz,VramUsedGB,Bottleneck,IsStutter");
         foreach (var pt in session.Timeline)
         {
             sb.AppendLine(string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F1},{1:F1},{2:F1},{3:F2},{4:F1},{5:F1},{6:F1},{7:F1},{8},{9:F2},{10},{11}",
+                "{0:F1},{1:F1},{2:F1},{3:F2},{4:F1},{5:F1},{6:F1},{7:F1},{8},{9},{10:F2},{11},{12}",
                 pt.ElapsedSeconds, pt.Fps, pt.OnePercentLowFps, pt.FrameTimeMs,
                 pt.GpuPowerWatts, pt.CpuPowerWatts, pt.GpuTempC, pt.CpuTempC,
-                pt.GpuClockMhz, pt.VramUsedGb, pt.Bottleneck, pt.IsStutter ? 1 : 0));
+                pt.GpuClockMhz, pt.CpuClockMhz, pt.VramUsedGb, pt.Bottleneck, pt.IsStutter ? 1 : 0));
         }
         File.WriteAllText(outputPath, sb.ToString(), Encoding.UTF8);
     }
@@ -206,7 +206,8 @@ public sealed class SessionRecorder
             GpuClockMhz: snap.Gpu.IsAvailable ? snap.Gpu.GraphicsClockMhz : 0,
             VramUsedGb: snap.Gpu.IsAvailable ? (float)snap.Gpu.VramUsedGb : 0f,
             Bottleneck: snap.Frames.IsActive3D ? snap.Frames.Bottleneck : BottleneckKind.None,
-            IsStutter: isStutter));
+            IsStutter: isStutter,
+            CpuClockMhz: (int)Math.Round(snap.Cpu.AvgClockMhz ?? snap.Cpu.MaxClockMhz ?? 0)));
     }
 
     private GameSessionSummary? FinalizeLocked(DateTimeOffset endedAt, int minSeconds)
@@ -271,6 +272,12 @@ public sealed class SessionRecorder
 
         var clkPts = _samples.Where(s => s.GpuClockMhz > 0).ToList();
         double avgClock = clkPts.Count > 0 ? clkPts.Average(s => (double)s.GpuClockMhz) : 0;
+        double peakGpuClock = clkPts.Count > 0 ? clkPts.Max(s => (double)s.GpuClockMhz) : 0;
+
+        var cpuClkPts = _samples.Where(s => s.CpuClockMhz > 0).ToList();
+        double avgCpuClock = cpuClkPts.Count > 0 ? cpuClkPts.Average(s => (double)s.CpuClockMhz) : 0;
+        double peakCpuClock = cpuClkPts.Count > 0 ? cpuClkPts.Max(s => (double)s.CpuClockMhz) : 0;
+
         double peakVram = _samples.Max(s => (double)s.VramUsedGb);
 
         var bnPts = _samples.Where(s => s.Bottleneck != BottleneckKind.None).ToList();
@@ -306,7 +313,10 @@ public sealed class SessionRecorder
             GpuBoundPct: gpuBoundPct,
             CpuBoundPct: cpuBoundPct,
             FpsCappedPct: capPct,
-            Timeline: _samples.ToList());
+            Timeline: _samples.ToList(),
+            PeakGpuClockMhz: peakGpuClock,
+            AvgCpuClockMhz: avgCpuClock,
+            PeakCpuClockMhz: peakCpuClock);
     }
 
     private void SaveSession(GameSessionSummary summary)

@@ -96,6 +96,7 @@ public partial class SettingsWindow : Window
         ChkOnePctLow.IsChecked = _draft.ShowOnePercentLows;
         ChkBottleneck.IsChecked = _draft.ShowBottleneckIndicator;
         ChkPower.IsChecked = _draft.ShowPowerDraw;
+        ChkClocks.IsChecked = _draft.ShowClocks;
         ChkVram.IsChecked = _draft.ShowVram;
 
         TxtHkVis.Text = _draft.Hotkeys.ToggleVisibility;
@@ -158,6 +159,7 @@ public partial class SettingsWindow : Window
         _draft.ShowOnePercentLows = ChkOnePctLow.IsChecked == true;
         _draft.ShowBottleneckIndicator = ChkBottleneck.IsChecked == true;
         _draft.ShowPowerDraw = ChkPower.IsChecked == true;
+        _draft.ShowClocks = ChkClocks.IsChecked == true;
         _draft.ShowVram = ChkVram.IsChecked == true;
 
         _draft.Hotkeys.ToggleVisibility = TxtHkVis.Text.Trim();

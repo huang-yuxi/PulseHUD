@@ -131,6 +131,7 @@
                         <CheckBox x:Name="ChkOnePctLow" Content="Show 1% Low FPS readout" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
                         <CheckBox x:Name="ChkBottleneck" Content="Show live Bottleneck indicator (GPU-Bound / CPU-Bound / FPS-Cap)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
                         <CheckBox x:Name="ChkPower" Content="Show GPU &amp; CPU power consumption (W)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
+                        <CheckBox x:Name="ChkClocks" Content="Show GPU &amp; CPU clock speeds (MHz / GHz)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
                         <CheckBox x:Name="ChkVram" Content="Show GPU VRAM usage (GB)" Checked="AnyControlChanged" Unchecked="AnyControlChanged"/>
                     </StackPanel>
                 </ScrollViewer>

@@ -24,6 +24,8 @@ public sealed class Win32SystemProvider : IDisposable
 
     private PerformanceCounter? _diskReadCounter;
     private PerformanceCounter? _diskWriteCounter;
+    private PerformanceCounter? _cpuBaseFreqCounter;
+    private PerformanceCounter? _cpuPerfPctCounter;
 
     private readonly Dictionary<int, (TimeSpan TotalCpu, long Ticks)> _prevProcessCpu = new();
     private IReadOnlyList<ProcessUsage> _cachedTopProcesses = Array.Empty<ProcessUsage>();
@@ -56,6 +58,37 @@ public sealed class Win32SystemProvider : IDisposable
             _diskReadCounter = null;
             _diskWriteCounter = null;
         }
+
+        try
+        {
+            _cpuBaseFreqCounter = new PerformanceCounter("Processor Information", "Processor Frequency", "_Total", readOnly: true);
+            _cpuPerfPctCounter = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total", readOnly: true);
+            _ = _cpuBaseFreqCounter.NextValue();
+            _ = _cpuPerfPctCounter.NextValue();
+        }
+        catch
+        {
+            _cpuBaseFreqCounter?.Dispose();
+            _cpuPerfPctCounter?.Dispose();
+            _cpuBaseFreqCounter = null;
+            _cpuPerfPctCounter = null;
+        }
+    }
+
+    public double? PollCpuClockMhz()
+    {
+        try
+        {
+            if (_cpuBaseFreqCounter == null || _cpuPerfPctCounter == null) return null;
+            double baseMhz = _cpuBaseFreqCounter.NextValue();
+            double perfPct = _cpuPerfPctCounter.NextValue();
+            if (baseMhz > 100 && perfPct > 1)
+            {
+                return baseMhz * (perfPct / 100.0);
+            }
+        }
+        catch { }
+        return null;
     }
 
     public (double TotalLoadPct, float[] PerCoreLoadsPct) PollCpuLoad()
@@ -321,6 +354,8 @@ public sealed class Win32SystemProvider : IDisposable
     {
         _diskReadCounter?.Dispose();
         _diskWriteCounter?.Dispose();
+        _cpuBaseFreqCounter?.Dispose();
+        _cpuPerfPctCounter?.Dispose();
     }
 
     private const int SystemProcessorPerformanceInformationClass = 8;

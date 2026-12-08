@@ -66,6 +66,9 @@ public class SessionRecorderTests
             Assert.InRange(captured.AvgFps, 140.0, 149.0);
             Assert.Equal(1, captured.StutterCount);
             Assert.Equal(510.0, captured.PeakGpuPowerWatts, precision: 1);
+            Assert.Equal(95.0, captured.AvgCpuPowerWatts, precision: 1);
+            Assert.Equal(2910.0, captured.AvgGpuClockMhz, precision: 1);
+            Assert.Equal(5300.0, captured.AvgCpuClockMhz, precision: 1);
             Assert.True(captured.TotalEnergyWh > 0);
             Assert.Equal(100.0, captured.GpuBoundPct, precision: 1);
 

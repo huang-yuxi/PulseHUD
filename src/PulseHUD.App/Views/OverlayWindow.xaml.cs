@@ -420,8 +420,10 @@ public partial class OverlayWindow : Window
         BarCpuLbl.Foreground = _theme.CpuAccent;
         BarRamLbl.Foreground = _theme.RamAccent;
         BarGpuPower.Foreground = _theme.TextMuted;
+        BarGpuClock.Foreground = _theme.TextMuted;
         BarGpuVram.Foreground = _theme.TextMuted;
         BarCpuPower.Foreground = _theme.TextMuted;
+        BarCpuClock.Foreground = _theme.TextMuted;
         BarRamVal.Foreground = _theme.TextPrimary;
         BarGpuLoad.Foreground = _theme.TextPrimary;
         BarCpuLoad.Foreground = _theme.TextPrimary;
@@ -506,9 +508,12 @@ public partial class OverlayWindow : Window
 
         string gpuTempStr = g.IsAvailable ? $"{g.TemperatureC:F0}°C" : "--°C";
         string gpuPowStr = g.IsAvailable ? $"{g.PowerWatts:F0}W" : "--W";
+        string gpuClkStr = g.IsAvailable && g.GraphicsClockMhz > 0 ? $"{g.GraphicsClockMhz}MHz" : "";
         string gpuVramStr = g.IsAvailable ? $"VRAM {g.VramUsedGb:F1}GB" : "VRAM --GB";
         string cpuTempStr = c.PackageTempC.HasValue ? $"{c.PackageTempC.Value:F0}°C" : "--°C";
         string cpuPowStr = c.PackagePowerWatts.HasValue ? $"{c.PackagePowerWatts.Value:F0}W" : "--W";
+        double? cpuClockMhz = c.AvgClockMhz ?? c.MaxClockMhz;
+        string cpuClkStr = cpuClockMhz.HasValue && cpuClockMhz.Value > 100 ? $"{cpuClockMhz.Value / 1000.0:F2}GHz" : "";
 
         var fpsBrush = _theme.ResolveAlertBrush(f.FramePacingSeverity, _theme.FpsAccent);
         var gpuTempBrush = _theme.ResolveAlertBrush(g.TempSeverity, _theme.TextPrimary);
@@ -548,6 +553,9 @@ public partial class OverlayWindow : Window
             BarGpuPower.Visibility = _config.ShowPowerDraw ? Visibility.Visible : Visibility.Collapsed;
             BarGpuPower.Text = $" {gpuPowStr}";
 
+            BarGpuClock.Visibility = _config.ShowClocks && !string.IsNullOrEmpty(gpuClkStr) ? Visibility.Visible : Visibility.Collapsed;
+            BarGpuClock.Text = $" {gpuClkStr}";
+
             BarGpuVram.Visibility = _config.ShowVram ? Visibility.Visible : Visibility.Collapsed;
             BarGpuVram.Text = $" {gpuVramStr}";
             BarGpuVram.Foreground = gpuVramBrush;
@@ -558,6 +566,9 @@ public partial class OverlayWindow : Window
 
             BarCpuPower.Visibility = _config.ShowPowerDraw && c.PackagePowerWatts.HasValue ? Visibility.Visible : Visibility.Collapsed;
             BarCpuPower.Text = $" {cpuPowStr}";
+
+            BarCpuClock.Visibility = _config.ShowClocks && !string.IsNullOrEmpty(cpuClkStr) ? Visibility.Visible : Visibility.Collapsed;
+            BarCpuClock.Text = $" {cpuClkStr}";
 
             BarRamVal.Text = $"{m.RamUsedGb:F1}GB";
 
@@ -592,16 +603,18 @@ public partial class OverlayWindow : Window
                 CornerProcVal.Text = snap.PresentMonRunning ? "Waiting for 3D" : "ETW Idle (Run Admin)";
             }
 
-            CornerGpuMain.Text = g.IsAvailable ? $"{g.UtilizationPct:F0}%  {gpuTempStr}" : "No NVIDIA GPU";
+            CornerGpuMain.Text = g.IsAvailable
+                ? $"{g.UtilizationPct:F0}%  {gpuTempStr}{(_config.ShowClocks && !string.IsNullOrEmpty(gpuClkStr) ? "  " + gpuClkStr : "")}"
+                : "No NVIDIA GPU";
             CornerGpuMain.Foreground = gpuTempBrush;
             CornerGpuSub.Text = g.IsAvailable
                 ? $"{(_config.ShowPowerDraw ? gpuPowStr + " · " : "")}{(_config.ShowVram ? $"VRAM {g.VramUsedGb:F1}/{g.VramTotalGb:F0}GB" : "")}".Trim(' ', '·')
                 : string.Empty;
             CornerGpuBar.Value = g.IsAvailable ? g.UtilizationPct : 0;
 
-            CornerCpuMain.Text = $"{c.TotalLoadPct:F0}%  {cpuTempStr}";
+            CornerCpuMain.Text = $"{c.TotalLoadPct:F0}%  {cpuTempStr}{(_config.ShowClocks && !string.IsNullOrEmpty(cpuClkStr) ? "  " + cpuClkStr : "")}";
             CornerCpuMain.Foreground = cpuTempBrush;
-            CornerCpuSub.Text = _config.ShowPowerDraw && c.PackagePowerWatts.HasValue ? cpuPowStr : (c.AvgClockMhz.HasValue ? $"{c.AvgClockMhz.Value / 1000.0:F2}GHz" : "");
+            CornerCpuSub.Text = _config.ShowPowerDraw && c.PackagePowerWatts.HasValue ? cpuPowStr : "";
             if (_config.ShowPerCoreStrip) CornerCoreBars.UpdateLoads(c.PerCoreLoadsPct);
 
             CornerRamMain.Text = $"{m.RamUsedGb:F1} / {m.RamTotalGb:F0} GB";
@@ -622,13 +635,15 @@ public partial class OverlayWindow : Window
 
             GraphGpuLine1.Text = g.IsAvailable ? $"{g.UtilizationPct:F0}% {gpuTempStr}" : "--";
             GraphGpuLine1.Foreground = gpuTempBrush;
-            GraphGpuLine2.Text = g.IsAvailable ? $"{gpuPowStr} · {gpuVramStr}" : "--";
+            GraphGpuLine2.Text = g.IsAvailable
+                ? $"{gpuPowStr}{(_config.ShowClocks && !string.IsNullOrEmpty(gpuClkStr) ? $" · {gpuClkStr}" : "")}"
+                : "--";
 
             GraphCpuLine1.Text = $"{c.TotalLoadPct:F0}% {cpuTempStr}";
             GraphCpuLine1.Foreground = cpuTempBrush;
             GraphCpuLine2.Text = c.PackagePowerWatts.HasValue
-                ? $"{cpuPowStr}" + (c.MaxClockMhz.HasValue ? $" · {c.MaxClockMhz.Value / 1000.0:F1}GHz" : "")
-                : (c.MaxClockMhz.HasValue ? $"{c.MaxClockMhz.Value / 1000.0:F2}GHz" : c.TempSource);
+                ? $"{cpuPowStr}{(_config.ShowClocks && !string.IsNullOrEmpty(cpuClkStr) ? $" · {cpuClkStr}" : "")}"
+                : (!string.IsNullOrEmpty(cpuClkStr) ? cpuClkStr : c.TempSource);
 
             GraphRamLine1.Text = $"{m.RamUsedGb:F1}GB";
             GraphRamLine2.Text = $"{m.RamLoadPct:F0}%";
