@@ -126,7 +126,7 @@ public sealed class OverlayConfig
     public bool ApplyOcOnStartup { get; set; } = false;
     public bool ShowOcBadgeInHud { get; set; } = true;
     public bool ShowPostGameSummaryPopup { get; set; } = true;
-    public int MinSessionSummarySeconds { get; set; } = 60;
+    public int MinSessionSummarySeconds { get; set; } = 30;
 
     // Smart OC Automation & Safety Guardrails
     public bool PerGameOcEnabled { get; set; } = false;

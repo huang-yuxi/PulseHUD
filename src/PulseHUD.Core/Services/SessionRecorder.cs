@@ -165,8 +165,10 @@ public sealed class SessionRecorder
     private void StartNewSessionLocked(TelemetrySnapshot snap, OverlayConfig config, DateTimeOffset now)
     {
         _isRecording = true;
-        _activePid = snap.ForegroundProcessId;
-        _activeGameName = GameDetector.NormalizeProcessName(snap.ForegroundProcessName);
+        // Prefer PresentMon's active 3D rendering PID when available so launchers/wrappers don't spoof process exit
+        bool useFramePid = snap.Frames.IsActive3D && snap.Frames.ActiveProcessId > 0 && !string.IsNullOrWhiteSpace(snap.Frames.ActiveProcessName);
+        _activePid = useFramePid ? snap.Frames.ActiveProcessId : snap.ForegroundProcessId;
+        _activeGameName = GameDetector.NormalizeProcessName(useFramePid ? snap.Frames.ActiveProcessName : snap.ForegroundProcessName);
         _activeOcProfile = string.IsNullOrWhiteSpace(config.ActiveOcProfileName) ? "Stock" : config.ActiveOcProfileName;
         _startedAt = now;
         _lastSampleAt = now;
@@ -334,7 +336,30 @@ public sealed class SessionRecorder
         try
         {
             using var p = Process.GetProcessById(pid);
-            return !p.HasExited;
+            try
+            {
+                return !p.HasExited;
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // Anti-cheat (Vanguard, EAC, BattlEye, Ricochet) strips PROCESS_QUERY_INFORMATION
+                // even from Administrators. Reaching this point means GetProcessById found the PID
+                // in the live OS process table, so the game is still running.
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true;
+            }
+        }
+        catch (ArgumentException)
+        {
+            // PID no longer exists in the OS process table -> game exited
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
         }
         catch
         {
