@@ -374,10 +374,12 @@ public sealed class NvmlOverclockService : IDisposable
             }
         }
 
-        // 4. Apply NvAPI Per-Point V/F Flat-Top Curve LAST (after NVML VRAM/Power/Clock-Unlock)
+        // 4. Apply NvAPI Per-Point V/F Curve LAST (after NVML VRAM/Power/Clock-Unlock)
         if (isPerPointVf)
         {
-            var vfRes = _vfCurveService.ApplyFlatTopCurve(profile.VfKneeVoltageMv, safeCore);
+            var vfRes = profile.VfTaperHighShiftMhz > 0
+                ? _vfCurveService.ApplyTaperCurve(profile.VfKneeVoltageMv, safeCore, profile.VfTaperHighShiftMhz)
+                : _vfCurveService.ApplyFlatTopCurve(profile.VfKneeVoltageMv, safeCore);
             if (!vfRes.Success)
             {
                 anyFailure = true;

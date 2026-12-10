@@ -273,7 +273,12 @@ public partial class SettingsWindow : Window
         if (previewCapMhz == 0 && ComboOcProfile.SelectedItem is string selName)
         {
             var selProf = _draft.OcProfiles.FirstOrDefault(p => p.Name.Equals(selName, StringComparison.OrdinalIgnoreCase));
-            if (selProf != null && selProf.VfKneeVoltageMv > 0)
+            if (selProf != null && selProf.VfKneeVoltageMv > 0 && selProf.VfTaperHighShiftMhz > 0)
+            {
+                previewCapMhz = 0;
+                LblClockCeiling.Text = $"NvAPI Per-Point V/F Taper >{selProf.VfKneeVoltageMv} mV (+{core}→+{selProf.VfTaperHighShiftMhz} MHz)";
+            }
+            else if (selProf != null && selProf.VfKneeVoltageMv > 0)
             {
                 // Approximate RTX 5090 flat-top ceiling for visual preview
                 int approxBase = selProf.VfKneeVoltageMv switch
@@ -302,6 +307,7 @@ public partial class SettingsWindow : Window
             ClockCeilingMhz = ChkClockCeiling.IsChecked == true ? (int)Math.Round(SliderClockCeiling.Value) : 0,
             ClockFloorMhz = 210,
             VfKneeVoltageMv = existing?.VfKneeVoltageMv ?? 0,
+            VfTaperHighShiftMhz = existing?.VfTaperHighShiftMhz ?? 0,
             AutoFan = ChkAutoFan.IsChecked != false,
             ManualFanPct = (int)Math.Round(SliderManualFan.Value)
         };

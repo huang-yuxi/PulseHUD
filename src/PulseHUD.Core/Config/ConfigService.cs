@@ -57,7 +57,7 @@ public sealed class ConfigService
                 int insertAt = cfg.OcProfiles.FindIndex(p => p.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase));
                 insertAt = insertAt >= 0 ? insertAt + 1 : 0;
 
-                foreach (var defName in new[] { "VF Silent 950mV", "VF Sweet-Spot 1025mV", "VF High-Tier 1085mV", "Smart UV" })
+                foreach (var defName in new[] { "VF Silent 950mV", "VF Sweet-Spot 1025mV", "VF High-Tier 1085mV", "VF Taper Peak", "Smart UV" })
                 {
                     if (!cfg.OcProfiles.Any(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -69,6 +69,12 @@ public sealed class ConfigService
                     else
                     {
                         int existingIdx = cfg.OcProfiles.FindIndex(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase));
+                        // Auto-upgrade legacy VF Silent 950mV (+345 -> +375, 3/3 cross-benchmark verified)
+                        if (defName == "VF Silent 950mV" && cfg.OcProfiles[existingIdx].CoreOffsetMhz == 345 && cfg.OcProfiles[existingIdx].VfKneeVoltageMv == 950)
+                        {
+                            cfg.OcProfiles[existingIdx].CoreOffsetMhz = 375;
+                            migrated = true;
+                        }
                         if (existingIdx >= insertAt) insertAt = existingIdx + 1;
                     }
                 }

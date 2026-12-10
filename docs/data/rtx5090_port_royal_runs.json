@@ -1,0 +1,35 @@
+[
+  {
+    "id": "cpr_01_stock",
+    "label": "Stock (+0/+0)",
+    "category": "Stock",
+    "score": 34302,
+    "power_w": 518.5,
+    "core_avg": 2670.3,
+    "core_peak": 2745,
+    "temp_c": 76.0,
+    "passed": true
+  },
+  {
+    "id": "cpr_02_vf_950_375",
+    "label": "VF 950mV (+375)\\nSilent Daily UV",
+    "category": "PerPointVF",
+    "score": 34663,
+    "power_w": 463.9,
+    "core_avg": 2636.0,
+    "core_peak": 2677,
+    "temp_c": 72.0,
+    "passed": true
+  },
+  {
+    "id": "cpr_03_vf_1025_315",
+    "label": "VF 1025mV (+315)\\nSweet-Spot Daily",
+    "category": "PerPointVF",
+    "score": 35520,
+    "power_w": 510.6,
+    "core_avg": 2789.3,
+    "core_peak": 2850,
+    "temp_c": 76.0,
+    "passed": true
+  }
+]

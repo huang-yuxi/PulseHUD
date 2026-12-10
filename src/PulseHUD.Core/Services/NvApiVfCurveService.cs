@@ -146,6 +146,64 @@ public sealed class NvApiVfCurveService
     }
 
     /// <summary>
+    /// Pure, hardware-independent computation of a sculpted Taper-OC V/F curve plan:
+    /// all points with voltage &lt;= taperStartMv get +lowShiftMhz, and points above taperStartMv
+    /// taper linearly down to +highShiftMhz at the highest voltage point (snapped to 15 MHz bins).
+    /// </summary>
+    public static VfFlatTopPlan ComputeTaperPlan(IReadOnlyList<VfPointSample> monotonicCorePoints, int taperStartMv, int lowShiftMhz, int highShiftMhz)
+    {
+        if (monotonicCorePoints == null || monotonicCorePoints.Count == 0)
+            throw new ArgumentException("At least one monotonic core V/F point is required.", nameof(monotonicCorePoints));
+
+        int clampedLow = Math.Clamp(lowShiftMhz, -500, 500);
+        int clampedHigh = Math.Clamp(highShiftMhz, -500, 500);
+        double maxV = monotonicCorePoints[^1].VoltageMv;
+        double spanV = Math.Max(1.0, maxV - taperStartMv);
+
+        int kneePos = 0;
+        double bestDiff = double.MaxValue;
+        for (int i = 0; i < monotonicCorePoints.Count; i++)
+        {
+            double diff = Math.Abs(monotonicCorePoints[i].VoltageMv - taperStartMv);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                kneePos = i;
+            }
+        }
+
+        var knee = monotonicCorePoints[kneePos];
+        var deltas = new int[monotonicCorePoints.Count];
+        for (int i = 0; i < monotonicCorePoints.Count; i++)
+        {
+            var pt = monotonicCorePoints[i];
+            double desired;
+            if (pt.VoltageMv <= taperStartMv)
+            {
+                desired = clampedLow;
+            }
+            else
+            {
+                double frac = Math.Clamp((pt.VoltageMv - taperStartMv) / spanV, 0.0, 1.0);
+                double raw = clampedLow + (clampedHigh - clampedLow) * frac;
+                desired = Math.Round(raw / 15.0) * 15.0;
+            }
+            desired = Math.Clamp(desired, -1000.0, 500.0);
+            deltas[i] = (int)Math.Round(desired);
+        }
+
+        var topPt = monotonicCorePoints[^1];
+        int topTargetMhz = (int)Math.Round(topPt.BaseFreqMhz + deltas[^1]);
+
+        return new VfFlatTopPlan(
+            KneeIndex: knee.Index,
+            KneeVoltageMv: knee.VoltageMv,
+            KneeBaseFreqMhz: knee.BaseFreqMhz,
+            FlatTargetMhz: topTargetMhz,
+            PerPointDeltaMhz: deltas);
+    }
+
+    /// <summary>
     /// Extracts strictly monotonic GPU core V/F points from raw status/control arrays,
     /// stopping immediately before any non-monotonic auxiliary domain point (e.g. pt[127] on Blackwell).
     /// </summary>
@@ -183,7 +241,19 @@ public sealed class NvApiVfCurveService
 
         lock (_gate)
         {
-            return ApplyCurveInternal(resetOnly: false, targetVoltageMv: targetVoltageMv, lowShiftMhz: lowShiftMhz);
+            return ApplyCurveInternal(resetOnly: false, targetVoltageMv: targetVoltageMv, lowShiftMhz: lowShiftMhz, taperHighShiftMhz: 0);
+        }
+    }
+
+    public VfApplyResult ApplyTaperCurve(int taperStartMv, int lowShiftMhz, int highShiftMhz)
+    {
+        EnsureInitialized();
+        if (!_available || _fnStatus == null || _fnGetCtrl == null || _fnSetCtrl == null)
+            return new VfApplyResult(false, taperStartMv, 0, 0, "NvAPI V/F interface unavailable");
+
+        lock (_gate)
+        {
+            return ApplyCurveInternal(resetOnly: false, targetVoltageMv: taperStartMv, lowShiftMhz: lowShiftMhz, taperHighShiftMhz: highShiftMhz);
         }
     }
 
@@ -195,7 +265,7 @@ public sealed class NvApiVfCurveService
 
         lock (_gate)
         {
-            return ApplyCurveInternal(resetOnly: true, targetVoltageMv: 0, lowShiftMhz: 0);
+            return ApplyCurveInternal(resetOnly: true, targetVoltageMv: 0, lowShiftMhz: 0, taperHighShiftMhz: 0);
         }
     }
 
@@ -249,7 +319,7 @@ public sealed class NvApiVfCurveService
         }
     }
 
-    private VfApplyResult ApplyCurveInternal(bool resetOnly, int targetVoltageMv, int lowShiftMhz)
+    private VfApplyResult ApplyCurveInternal(bool resetOnly, int targetVoltageMv, int lowShiftMhz, int taperHighShiftMhz)
     {
         IntPtr pStat = Marshal.AllocHGlobal(StatusStructSize);
         IntPtr pCtrl = Marshal.AllocHGlobal(ControlStructSize);
@@ -285,7 +355,9 @@ public sealed class NvApiVfCurveService
             }
             else
             {
-                var plan = ComputeFlatTopPlan(points, targetVoltageMv, lowShiftMhz);
+                var plan = taperHighShiftMhz > 0
+                    ? ComputeTaperPlan(points, targetVoltageMv, lowShiftMhz, taperHighShiftMhz)
+                    : ComputeFlatTopPlan(points, targetVoltageMv, lowShiftMhz);
                 appliedKneeMv = (int)Math.Round(plan.KneeVoltageMv);
                 appliedFlatMhz = plan.FlatTargetMhz;
 
@@ -303,7 +375,9 @@ public sealed class NvApiVfCurveService
 
             string msg = resetOnly
                 ? $"VF Curve Reset ({points.Count} pts)"
-                : $"VF Flat {appliedKneeMv}mV->{appliedFlatMhz}MHz (+{lowShiftMhz}MHz)";
+                : (taperHighShiftMhz > 0
+                    ? $"VF Taper {appliedKneeMv}mV (+{lowShiftMhz}->+{taperHighShiftMhz}MHz)"
+                    : $"VF Flat {appliedKneeMv}mV->{appliedFlatMhz}MHz (+{lowShiftMhz}MHz)");
             return new VfApplyResult(true, appliedKneeMv, appliedFlatMhz, points.Count, msg);
         }
         catch (Exception ex)

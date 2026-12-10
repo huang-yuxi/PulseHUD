@@ -121,7 +121,11 @@ public sealed class TrayIconManager : IDisposable
             string pwrText = profile.UseMaxPower ? "MAX W" : $"{profile.PowerLimitPct}%W";
             int gbps = 28 + (profile.MemOffsetMhz * 2) / 1000;
             string label;
-            if (profile.VfKneeVoltageMv > 0)
+            if (profile.VfKneeVoltageMv > 0 && profile.VfTaperHighShiftMhz > 0)
+            {
+                label = $"{profile.Name} (Taper >{profile.VfKneeVoltageMv}mV · {profile.CoreOffsetMhz:+#;-#;0}->{profile.VfTaperHighShiftMhz:+#;-#;0} · {gbps}G VRAM · {pwrText})";
+            }
+            else if (profile.VfKneeVoltageMv > 0)
             {
                 label = $"{profile.Name} ({profile.VfKneeVoltageMv}mV Flat · {profile.CoreOffsetMhz:+#;-#;0} · {gbps}G VRAM · {pwrText})";
             }
