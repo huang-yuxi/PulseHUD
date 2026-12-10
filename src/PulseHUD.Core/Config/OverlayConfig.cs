@@ -110,6 +110,7 @@ public sealed class OverlayConfig
         "hwinfo64",
         "pulsehud",
         "pulsehud.app",
+        "pulsehud.stressworker",
         "steamwebhelper",
         "epicgameslauncher",
         "battle.net",

@@ -16,8 +16,21 @@ public sealed class OcAutomationController
     private DateTimeOffset? _overTempSince;
     private DateTimeOffset _lastStepdownAt = DateTimeOffset.MinValue;
     private string _currentAppliedProfile = "Stock";
+    private volatile bool _pausedForAutoTune;
 
     public string CurrentAppliedProfile => _currentAppliedProfile;
+    public bool IsPausedForAutoTune => _pausedForAutoTune;
+
+    public void SetAutoTunePaused(bool paused)
+    {
+        _pausedForAutoTune = paused;
+        if (paused)
+        {
+            _pendingGameSince = null;
+            _pendingTargetProfile = null;
+            _overTempSince = null;
+        }
+    }
 
     public void NotifyProfileAppliedManually(string profileName)
     {
@@ -35,6 +48,7 @@ public sealed class OcAutomationController
         OverlayConfig config,
         DateTimeOffset now)
     {
+        if (_pausedForAutoTune) return (null, null);
         // 1. Thermal Watchdog takes priority over everything else
         if (config.ThermalWatchdogEnabled && snap.Gpu.IsAvailable &&
             !string.Equals(_currentAppliedProfile, "Stock", StringComparison.OrdinalIgnoreCase))

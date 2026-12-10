@@ -317,7 +317,10 @@ public sealed class NvmlOverclockService : IDisposable
             }
             else
             {
-                notes.Add(profile.UseMaxPower ? $"Power MAX ({targetWatts}W)" : $"Power {targetWatts}W");
+                int actualWatts = nvmlDeviceGetPowerManagementLimit(_device, out uint readbackMw) == 0
+                    ? (int)Math.Round(readbackMw / 1000.0)
+                    : targetWatts;
+                notes.Add(profile.UseMaxPower ? $"Power MAX ({actualWatts}W)" : $"Power {actualWatts}W");
             }
         }
 
@@ -359,6 +362,38 @@ public sealed class NvmlOverclockService : IDisposable
         });
     }
 
+    /// <summary>
+    /// Resets GPU to Stock with retry + NVML handle re-initialization if a WDDM TDR returned GPU_IS_LOST (15).
+    /// </summary>
+    public TuningApplyResult ResetToStockWithRetry(int maxAttempts = 8, int delayMs = 600)
+    {
+        TuningApplyResult last = new(false, "Not attempted");
+        for (int attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            last = ResetToStock();
+            if (last.Success)
+            {
+                var st = QueryState();
+                if (st.CoreOffsetMhz == 0 && st.MemOffsetMhz == 0 && st.ActiveClockCeilingMhz == 0)
+                    return last;
+            }
+
+            // Re-initialize NVML in case TDR invalidated the handle (NVML_ERROR_GPU_IS_LOST / DRIVER_NOT_LOADED)
+            try
+            {
+                if (_initialized) { nvmlShutdown(); _initialized = false; _device = IntPtr.Zero; }
+                if (nvmlInit_v2() == 0 && nvmlDeviceGetHandleByIndex_v2(0, out _device) == 0)
+                {
+                    _initialized = true;
+                }
+            }
+            catch { }
+
+            Thread.Sleep(delayMs);
+        }
+        return last;
+    }
+
     public static int ClampOffset(int requested, int min, int max)
     {
         if (min > max) return 0;
@@ -373,6 +408,36 @@ public sealed class NvmlOverclockService : IDisposable
     public static int ToNvmlMemOffset(int afterburnerMemMhz, int multiplier)
     {
         return afterburnerMemMhz * Math.Max(1, multiplier);
+    }
+
+    /// <summary>
+    /// Reconciles the saved ActiveOcProfileName against the real live driver state on startup
+    /// so the HUD badge and Tray checkmark never claim an OC profile is active when the GPU is at Stock.
+    /// </summary>
+    public static string ReconcileActiveProfileName(string savedName, GpuTuningState liveState, IReadOnlyList<GpuOcProfile> profiles)
+    {
+        if (!liveState.IsAvailable) return savedName;
+
+        bool driverIsStock = liveState.CoreOffsetMhz == 0 &&
+                             liveState.MemOffsetMhz == 0 &&
+                             liveState.ActiveClockCeilingMhz == 0 &&
+                             (liveState.PowerDefaultWatts <= 0 || liveState.PowerLimitWatts <= liveState.PowerDefaultWatts);
+
+        if (driverIsStock)
+        {
+            return "Stock";
+        }
+
+        // If the saved profile matches current core & mem offsets, keep it
+        var saved = profiles.FirstOrDefault(p => p.Name.Equals(savedName, StringComparison.OrdinalIgnoreCase));
+        if (saved != null && saved.CoreOffsetMhz == liveState.CoreOffsetMhz && saved.MemOffsetMhz == liveState.MemOffsetMhz)
+        {
+            return saved.Name;
+        }
+
+        // Otherwise match any known profile with identical core & mem offsets
+        var match = profiles.FirstOrDefault(p => p.CoreOffsetMhz == liveState.CoreOffsetMhz && p.MemOffsetMhz == liveState.MemOffsetMhz);
+        return match?.Name ?? savedName;
     }
 
     private int SetClockOffset(int clockType, int offsetMhz)

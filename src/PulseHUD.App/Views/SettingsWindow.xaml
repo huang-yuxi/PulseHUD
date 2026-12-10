@@ -254,7 +254,10 @@
                                     <TextBlock Text="NVIDIA NVML Smart GPU Tuning (Shift + Flat-Top Clock Ceiling)" FontWeight="SemiBold" Foreground="#38BDF8"/>
                                     <TextBlock x:Name="LblOcStatus" Text="Querying GPU tuning capabilities..." FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <Button Content="Refresh GPU State" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BtnRefreshOc_Click"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Content="Auto-Tune Web Lab" Background="#0F766E" BorderBrush="#2DD4BF" Margin="0,0,6,0" Click="BtnOpenAutoTuneWeb_Click"/>
+                                    <Button Content="Refresh GPU State" Click="BtnRefreshOc_Click"/>
+                                </StackPanel>
                             </Grid>
                         </Border>
 

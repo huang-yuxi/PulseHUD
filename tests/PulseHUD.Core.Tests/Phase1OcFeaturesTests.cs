@@ -161,4 +161,15 @@ public class Phase1OcFeaturesTests
         Assert.Contains("PulseHUD.exe", xml);
         Assert.Contains("PC\\Max &amp; Test", xml);
     }
+
+    [Fact]
+    public void ReconcileActiveProfileName_ClearsStaleOcBadgeWhenDriverIsStock()
+    {
+        var profiles = OverlayConfig.CreateDefaultOcProfiles();
+        var stockLive = new GpuTuningState(true, true, true, true, 0, -1000, 1000, 0, -1000, 3000, 2, 575, 575, 400, 600, 0, 30, 2, "OK");
+        Assert.Equal("Stock", NvmlOverclockService.ReconcileActiveProfileName("Smart UV", stockLive, profiles));
+
+        var uvLive = stockLive with { CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitWatts = 600 };
+        Assert.Equal("Smart UV", NvmlOverclockService.ReconcileActiveProfileName("Smart UV", uvLive, profiles));
+    }
 }

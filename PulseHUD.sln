@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PulseHUD.App", "src\PulseHU
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PulseHUD.Core.Tests", "tests\PulseHUD.Core.Tests\PulseHUD.Core.Tests.csproj", "{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A03}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PulseHUD.StressWorker", "src\PulseHUD.StressWorker\PulseHUD.StressWorker.csproj", "{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A04}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,5 +28,9 @@ Global
 		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A03}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A03}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B1F4E2D1-6E8A-4D4B-9D84-3A2C5E1F8A04}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -3,6 +3,7 @@ bin/
 obj/
 dist/
 dist_probe/
+dist_phase0/
 out/
 publish/
 

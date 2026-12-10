@@ -26,6 +26,7 @@ public partial class SettingsWindow : Window
     private readonly NvmlOverclockService? _ocService;
     private readonly AbBenchmarkService? _benchService;
     private readonly Action<string>? _onProfileApplied;
+    private readonly Action? _openAutoTuneWeb;
     private OverlayConfig _draft;
     private GpuTuningState _ocState = GpuTuningState.Unavailable;
     private bool _loading = true;
@@ -40,7 +41,8 @@ public partial class SettingsWindow : Window
         Action restartElevated,
         NvmlOverclockService? ocService = null,
         AbBenchmarkService? benchService = null,
-        Action<string>? onProfileApplied = null)
+        Action<string>? onProfileApplied = null,
+        Action? openAutoTuneWeb = null)
     {
         InitializeComponent();
         _draft = currentConfig.Clone();
@@ -51,6 +53,7 @@ public partial class SettingsWindow : Window
         _ocService = ocService;
         _benchService = benchService;
         _onProfileApplied = onProfileApplied;
+        _openAutoTuneWeb = openAutoTuneWeb;
 
         ComboLayout.ItemsSource = Enum.GetValues<HudLayoutMode>();
         ComboAnchor.ItemsSource = Enum.GetValues<AnchorCorner>();
@@ -431,6 +434,11 @@ public partial class SettingsWindow : Window
     private void BtnRefreshOc_Click(object sender, RoutedEventArgs e)
     {
         RefreshOcState();
+    }
+
+    private void BtnOpenAutoTuneWeb_Click(object sender, RoutedEventArgs e)
+    {
+        _openAutoTuneWeb?.Invoke();
     }
 
     private void BtnSaveOcProfile_Click(object sender, RoutedEventArgs e)

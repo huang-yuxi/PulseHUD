@@ -27,6 +27,7 @@ public sealed class TrayIconManager : IDisposable
     public event Action? GamesOnlyToggled;
     public event Action<string>? OcProfileSelected;
     public event Action<int>? VramOffsetSelected;
+    public event Action? AutoTuneDashboardClicked;
     public event Action? BenchmarkClicked;
     public event Action? RecentSessionsClicked;
     public event Action? StartWithWindowsToggled;
@@ -50,6 +51,7 @@ public sealed class TrayIconManager : IDisposable
         _drawerItem = new ToolStripMenuItem("Detailed Inspector Drawer (Alt+Shift+D)", null, (_, _) => DetailedDrawerClicked?.Invoke());
         _dragItem = new ToolStripMenuItem("Unlock Drag / Reposition (Alt+Shift+L)", null, (_, _) => DragLockClicked?.Invoke());
         _ocMenu = new ToolStripMenuItem("Quick OC (GPU)");
+        var autoTuneItem = new ToolStripMenuItem("Auto-Tune GPU Lab (Live Web Status)...", null, (_, _) => AutoTuneDashboardClicked?.Invoke());
         var benchItem = new ToolStripMenuItem("Run 15s A/B Benchmark (Alt+Shift+B)", null, (_, _) => BenchmarkClicked?.Invoke());
         var sessionsItem = new ToolStripMenuItem("Post-Game Session History...", null, (_, _) => RecentSessionsClicked?.Invoke());
         _startupItem = new ToolStripMenuItem("Start with Windows (Admin, No UAC)", null, (_, _) => StartWithWindowsToggled?.Invoke());
@@ -70,6 +72,7 @@ public sealed class TrayIconManager : IDisposable
             _drawerItem,
             _dragItem,
             _ocMenu,
+            autoTuneItem,
             benchItem,
             sessionsItem,
             new ToolStripSeparator(),

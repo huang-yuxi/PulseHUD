@@ -22,6 +22,8 @@ public partial class App : System.Windows.Application
     private readonly OcAutomationController _ocAutomation = new();
     private readonly CrashSafeBootGuard _bootGuard = new();
     private readonly SessionRecorder _sessionRecorder = new();
+    private AutoTuneEngine? _autoTuneEngine;
+    private AutoTuneWebServer? _autoTuneWeb;
     private OverlayWindow? _overlayWindow;
     private TrayIconManager? _trayManager;
     private SettingsWindow? _settingsWindow;
@@ -66,6 +68,28 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Phase 0 hardware verification of NVML tuning controls (requires elevation; writes a log file)
+        int phase0Idx = Array.FindIndex(e.Args, a => a.Equals("--phase0", StringComparison.OrdinalIgnoreCase));
+        if (phase0Idx >= 0)
+        {
+            string logPath = phase0Idx + 1 < e.Args.Length
+                ? e.Args[phase0Idx + 1]
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PulseHUD", "phase0.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            using var writer = new StreamWriter(logPath, append: false) { AutoFlush = true };
+            try
+            {
+                new Phase0Verifier(line => writer.WriteLine(line)).Run();
+            }
+            catch (Exception ex)
+            {
+                writer.WriteLine($"FATAL: {ex}");
+                try { using var svc = new NvmlOverclockService(); svc.ResetToStock(); } catch { }
+            }
+            Shutdown(0);
+            return;
+        }
+
         // GUI XAML initialization smoke-test mode (verifies OverlayWindow + SettingsWindow load without error)
         if (e.Args.Any(a => a.Equals("--smoke-ui", StringComparison.OrdinalIgnoreCase)))
         {
@@ -101,6 +125,36 @@ public partial class App : System.Windows.Application
         _ocService = new NvmlOverclockService();
         _overlayWindow = new OverlayWindow(_config);
 
+        var hwAdapter = new NvmlTuningHardwareAdapter(_ocService, () => _aggregator.CurrentSnapshot.Gpu);
+        var workerRunner = new ProcessStressWorkerRunner(() => _aggregator.CurrentSnapshot.Gpu);
+        _autoTuneEngine = new AutoTuneEngine(
+            hw: hwAdapter,
+            worker: workerRunner,
+            store: new AutoTuneStateStore(),
+            setExclusivityLock: locked =>
+            {
+                _ocAutomation.SetAutoTunePaused(locked);
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (_overlayWindow == null) return;
+                    if (locked) _overlayWindow.Visibility = Visibility.Hidden;
+                    else _overlayWindow.ApplyConfig(_config, registerHotkeys: false);
+                });
+            });
+
+        _autoTuneWeb = new AutoTuneWebServer(
+            getTelemetry: () => _aggregator.CurrentSnapshot,
+            getTuneState: () => _autoTuneEngine.CurrentState,
+            startTune: mode => _autoTuneEngine.Start(mode),
+            stopTune: () => _autoTuneEngine.Stop(),
+            resetStock: () => _ocService.ResetToStockWithRetry(),
+            importCandidates: ImportAutoTuneCandidatesToPresets,
+            armValidation: prof => _autoTuneEngine.ArmExternalValidation(prof, () => _aggregator?.CurrentSnapshot ?? TelemetrySnapshot.Empty),
+            finishValidation: () => _autoTuneEngine.FinishExternalValidation(),
+            stepDownCandidate: prof => _autoTuneEngine.StepDownCandidate(prof, 15),
+            launch3DMark: AutoTuneEngine.TryLaunch3DMark);
+        _autoTuneWeb.Start();
+
         _overlayWindow.ConfigChanged += OnConfigUpdatedFromUi;
         _overlayWindow.DetailedDrawerToggled += isOpen => _aggregator.SetDetailedDrawerOpen(isOpen);
         _overlayWindow.OverlayStateChanged += SyncTrayState;
@@ -119,6 +173,7 @@ public partial class App : System.Windows.Application
         };
         _trayManager.OcProfileSelected += name => ApplyOcProfileByName(name, manual: true);
         _trayManager.VramOffsetSelected += ApplyVramOffsetToActiveProfile;
+        _trayManager.AutoTuneDashboardClicked += OpenAutoTuneDashboard;
         _trayManager.BenchmarkClicked += TriggerNextAbBenchmark;
         _trayManager.RecentSessionsClicked += () => OpenSessionSummaryWindow(null);
         _trayManager.StartWithWindowsToggled += ToggleStartWithWindows;
@@ -154,7 +209,14 @@ public partial class App : System.Windows.Application
             });
         };
 
-        if (_config.ApplyOcOnStartup)
+        bool recoveredFromAutoTuneCrash = _autoTuneEngine.CheckHardRebootRecoveryOnStartup();
+        if (recoveredFromAutoTuneCrash)
+        {
+            _config.ActiveOcProfileName = "Stock";
+            _configService.Save(_config);
+            _overlayWindow.ShowBannerToast(_autoTuneEngine.CurrentState.StatusBanner, 10.0);
+        }
+        else if (_config.ApplyOcOnStartup)
         {
             if (_bootGuard.BeginStartupOcCheck())
             {
@@ -167,6 +229,18 @@ public partial class App : System.Windows.Application
                 _config.ActiveOcProfileName = "Stock";
                 _configService.Save(_config);
                 _overlayWindow.ShowBannerToast("Crash-Safe Guard: Previous startup OC crashed — reverted to Stock.", 10.0);
+            }
+        }
+        else
+        {
+            // Reconcile HUD badge / tray checkmark against real live NVML state so we never show stale OC after a reboot
+            var liveOc = _ocService.QueryState();
+            string reconciled = NvmlOverclockService.ReconcileActiveProfileName(_config.ActiveOcProfileName, liveOc, _config.OcProfiles);
+            if (!string.Equals(reconciled, _config.ActiveOcProfileName, StringComparison.OrdinalIgnoreCase))
+            {
+                _config.ActiveOcProfileName = reconciled;
+                _configService.Save(_config);
+                _overlayWindow.ApplyConfig(_config, registerHotkeys: false);
             }
         }
 
@@ -266,10 +340,74 @@ public partial class App : System.Windows.Application
             restartElevated: RestartElevated,
             ocService: _ocService,
             benchService: _benchService,
-            onProfileApplied: name => _ocAutomation.NotifyProfileAppliedManually(name));
+            onProfileApplied: name => _ocAutomation.NotifyProfileAppliedManually(name),
+            openAutoTuneWeb: OpenAutoTuneDashboard);
 
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
+    }
+
+    private void OpenAutoTuneDashboard()
+    {
+        if (_autoTuneWeb == null) return;
+        if (!_autoTuneWeb.IsListening) _autoTuneWeb.Start();
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = _autoTuneWeb.Url, UseShellExecute = true });
+        }
+        catch { }
+    }
+
+    private void ImportAutoTuneCandidatesToPresets()
+    {
+        if (_autoTuneEngine == null) return;
+        var st = _autoTuneEngine.CurrentState;
+        Dispatcher.BeginInvoke(() =>
+        {
+            bool changed = false;
+            foreach (var band in st.BandResults)
+            {
+                var existing = _config.OcProfiles.FirstOrDefault(p => p.Name.Equals(band.BandName, StringComparison.OrdinalIgnoreCase));
+                if (existing != null)
+                {
+                    existing.CoreOffsetMhz = band.RecommendedCoreOffsetMhz;
+                    existing.MemOffsetMhz = band.MemOffsetMhz;
+                    existing.ClockCeilingMhz = band.ClockCeilingMhz;
+                    existing.UseMaxPower = true;
+                    existing.PowerLimitPct = 104;
+                }
+                else
+                {
+                    _config.OcProfiles.Add(new GpuOcProfile
+                    {
+                        Name = band.BandName,
+                        CoreOffsetMhz = band.RecommendedCoreOffsetMhz,
+                        MemOffsetMhz = band.MemOffsetMhz,
+                        ClockCeilingMhz = band.ClockCeilingMhz,
+                        UseMaxPower = true,
+                        PowerLimitPct = 104,
+                        AutoFan = true
+                    });
+                }
+                changed = true;
+            }
+
+            if (st.BandResults.Count == 0 && st.VramPoints.Count > 0)
+            {
+                foreach (var prof in _config.OcProfiles.Where(p => !p.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase)))
+                {
+                    prof.MemOffsetMhz = st.BestVramOffsetMhz;
+                }
+                changed = true;
+            }
+
+            if (changed)
+            {
+                _configService?.Save(_config);
+                SyncTrayState();
+                _overlayWindow?.ShowBannerToast("Imported Auto-Tune candidate profiles into Quick OC presets!", 5.0);
+            }
+        });
     }
 
     private void OpenSessionSummaryWindow(GameSessionSummary? focusSession)
@@ -416,6 +554,8 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _autoTuneEngine?.Stop();
+        _autoTuneWeb?.Dispose();
         _trayManager?.Dispose();
         _ocService?.Dispose();
         _aggregator?.Dispose();

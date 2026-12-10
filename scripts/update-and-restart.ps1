@@ -15,6 +15,7 @@ if (-not (Test-Path $dotnet)) { $dotnet = "dotnet" }
 
 Write-Host "Stopping running PulseHUD..." -ForegroundColor Cyan
 Stop-Process -Name "PulseHUD" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "PulseHUD.StressWorker" -Force -ErrorAction SilentlyContinue
 Stop-Process -Name "PresentMon" -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 

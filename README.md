@@ -15,6 +15,17 @@ Lightweight, borderless-fullscreen Windows 11 performance overlay powered by **I
   - 1-click presets (`Stock`, `Smart UV` with NVML Shift + Flat-Top Clock Ceiling, `Level 1/2/3`) + quick `28 / 32 / 33 / 34 Gbps` VRAM clock selector (1:1 MSI Afterburner MHz units)
   - Live visual V/F curve preview, optional **Per-Game Auto-OC + Auto-Stock on Desktop**, **Thermal Auto-Stepdown**, and **Crash-Safe Boot Guard**
   - Built-in **15s In-Game A/B Benchmark (`Alt+Shift+B`)** with automatic GDDR7 silent ECC regression detection
+- **PulseTune Auto-Tuner (Phase 2) & Live Web Status Dashboard (`http://127.0.0.1:47890/`):**
+  - Isolated **Direct3D 12 + DXR 1.1 + CUDA Stress Worker** (`PulseHUD.StressWorker`) combining:
+    - **Hardware DMA GDDR7 VRAM Bandwidth Sweeper (`CopyBufferRegion`)** with dual-buffer bit-exact verify (`1,497 → 1,683 GB/s` from `28 → 34 Gbps` on RTX 5090, `<0.4%` CV)
+    - **DXR 1.1 Hardware Raytracing (`ID3D12Device5` BLAS/TLAS, SM 6.5 `RayQuery` via `Vortice.Dxc`, TMU sampling, `Vdroop` transient spikes, pixel-hash verify)**
+    - **CUDA Tensor Core FP16→FP32 MMA (`mma.sync.aligned.m16n8k16` via `nvcuda.dll`) Silent Data Corruption (SDC) Verifier** (`~196–217 TFLOPS` on RTX 5090)
+  - Automated **Clock-Stretching Auto-Stop**, **3-Path Confirmation Gate** (DXR 1.1 + Tensor MMA + High-Power Raster Soak), **Assisted 3DMark/Real-Game External Validator**, and **Warm Head-to-Head Shootout**
+  - **Live Localhost Web Dashboard** (`http://127.0.0.1:47890/` via Tray → **Auto-Tune GPU Lab** or Settings → **Quick OC → Auto-Tune Web Lab**) with real-time telemetry, interactive VRAM GB/s SVG chart, shootout table, streaming logs, and 1-click import into Quick OC presets
+  - **Hard-Reboot Safe Recovery:** Atomic `WriteThrough` state journal; on unexpected reboot, resets GPU to Stock, halts the interrupted band at its last safe offset (`-45 MHz` safety margin), and never auto-starts stress on boot
+- **Blackwell / RTX 5090 Per-Point NvAPI V/F Curve Utility & Pareto Study:**
+  - Direct `nvapi64.dll` per-point V/F curve controller ([`scripts/nvapi_vf.ps1`](scripts/nvapi_vf.ps1), `0x0733E009`) supporting flat-top UV and tapered OC curves with verified readback
+  - Full 27-run **RTX 5090 FE 3DMark Speed Way + Port Royal Pareto Frontier Study** (375 W → 560 W, TDR boundaries, background-overhead A/B tests, and 3 verified daily profiles): [**Read `docs/RTX5090_VF_PARETO_REPORT.md`**](docs/RTX5090_VF_PARETO_REPORT.md)
 - **Deep Metrics Sensor Browser:** Right-click Tray Icon → **Settings & Sensor Browser** to search and pin any sensor from NVML, LibreHardwareMonitor (PawnIO), or HWiNFO64 Shared Memory.
 - **1-Click Start with Windows (Elevated, No UAC):** Built-in Windows Task Scheduler toggle in both Tray Menu and Settings.
 
