@@ -2,6 +2,19 @@
 
 > Prepared for cross-review (e.g., Opus) so every hardware, driver, OS, and historical measurement is documented with zero guesswork.
 
+## 0. CASE CLOSED — Root Cause Confirmed (`+427` to `+484 pts` Recovered Instantly!)
+
+Closing **Gigabyte Control Center (`GCC.exe`, which had burned `4,968s` of continuous CPU polling)** and noisy background bloat immediately restored **`GPU Load (med)` from `99%` → `100%`**, dropped `CPU Util` from `27.7%` → `23.5%`, and recovered **`+3.0%` to `+3.4%` (`+427` to `+484 pts`)** across EVERY profile at identical clocks and Auto Fan:
+
+| Profile (PulseHUD Tray Quick OC) | Before (GCC Running) | **After (GCC Closed · Auto Fan)** | Instant Gain |
+|---|---|---|---|
+| **Stock (`+0 / 28G`)** | `13,879` (`2,653 MHz` · `73.1°C`) | **`14,306`** (`2,657 MHz` · `73.4°C` · `100%` load) | **`+427 pts (+3.1%)`** |
+| **`VF Silent 950mV` (`+345 / 34G`, `-55W`)** | `14,049` (`2,571 MHz` · `69.0°C`) | **`14,533`** (`2,577 MHz` · `72.4°C` · `100%` load) | **`+484 pts (+3.4%)`** |
+| **`VF Sweet-Spot 1025mV` (`+315 / 34G`, `-7W`)** | `14,517` (`2,764 MHz` · `72.0°C`) | **`14,959`** (`2,761 MHz` · `74.4°C` · `100%` load) | **`+442 pts (+3.0%)`** |
+| **`VF High-Tier 1085mV` (`+315 / 34G`)** | `14,609` (`2,902 MHz` · `75.0°C`) | **`15,049`** (`2,867 MHz` · `75.9°C` · `100%` load) | **`+440 pts (+3.0%)`** |
+
+**Autostart Cleanup Applied:** Disabled Scheduled Task `\GCC`, stopped & set `Manual` on `EasyTuneEngineService`, `GBTECService`, `GigabyteUpdateService`, and `SunshineService`, disabled broken PnP `Virtual Display Driver (ROOT\DISPLAY\0000)`, and removed `EpicGamesLauncher` from `HKCU\Run`.
+
 ---
 
 ## 1. Observed Symptom
