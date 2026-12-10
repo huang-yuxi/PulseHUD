@@ -11,9 +11,12 @@ Lightweight, borderless-fullscreen Windows 11 performance overlay powered by **I
   - `DetailedDrawer`: On-demand inspector (`Alt+Shift+D`) with full per-core grid, 1%/0.1% lows, GPU/CPU busy breakdown, clocks/fan/throttle, Disk/Net I/O, Top processes, and pinned sensors
 - **Live Bottleneck Indicator:** Uses PresentMon v2 `GPUBusy` + `CPUBusy` vs `FrameTime` to show real-time `GPU-BND`, `CPU-BND`, `FPS-CAP`, or `BAL` status.
 - **Post-Game Session Summary Popup:** Automatically records FPS, 1% lows, stutters, GPU/CPU power draw, energy (Wh), temperatures, and bottleneck split across your entire session (ignoring brief Alt-Tabs and triggering only when the game `.exe` exits), with interactive zoomable/hoverable timeline charts, session history, and CSV export.
-- **Smart NVIDIA NVML Quick OC & V/F Curve Tuning (RTX 5090 / Blackwell Ready):**
-  - 1-click presets (`Stock`, `Smart UV` with NVML Shift + Flat-Top Clock Ceiling, `Level 1/2/3`) + quick `28 / 32 / 33 / 34 Gbps` VRAM clock selector (1:1 MSI Afterburner MHz units)
-  - Live visual V/F curve preview, optional **Per-Game Auto-OC + Auto-Stock on Desktop**, **Thermal Auto-Stepdown**, and **Crash-Safe Boot Guard**
+- **Smart NVIDIA NVML & Native Per-Point NvAPI V/F Curve Tuning (RTX 5090 / Blackwell Ready):**
+  - **1-Click Verified Per-Point V/F Flat-Top Presets** in both Tray → **Quick OC (GPU)** and Settings → **Quick OC** powered by native `nvapi64.dll` (`0x0733E009`) P/Invoke (`NvApiVfCurveService`):
+    - `VF Silent 950mV` (`950 mV Flat · +345 Core · 34 Gbps VRAM · MAX W`) — beats Stock while saving ~55 W & 3–4°C
+    - `VF Sweet-Spot 1025mV ★` (`1025 mV Flat · +315 Core · 34 Gbps VRAM · MAX W`) — `+4.6%` Speed Way / `+3.6%` Port Royal while drawing 7–12 W less than Stock
+    - `VF High-Tier 1085mV` (`1085 mV Flat · +315 Core · 34 Gbps VRAM · MAX W`) — `+5.3%` Port Royal / `+5.2%` Speed Way
+  - Plus standard presets (`Stock`, `Smart UV`, `Level 1/2/3`), quick `28 / 32 / 33 / 34 Gbps` VRAM clock selector, live V/F curve preview, **Per-Game Auto-OC + Auto-Stock on Desktop**, **Thermal Auto-Stepdown** (`1085 mV → 1025 mV → 950 mV → Stock`), and **Crash-Safe Boot Guard**
   - Built-in **15s In-Game A/B Benchmark (`Alt+Shift+B`)** with automatic GDDR7 silent ECC regression detection
 - **PulseTune Auto-Tuner (Phase 2) & Live Web Status Dashboard (`http://127.0.0.1:47890/`):**
   - Isolated **Direct3D 12 + DXR 1.1 + CUDA Stress Worker** (`PulseHUD.StressWorker`) combining:

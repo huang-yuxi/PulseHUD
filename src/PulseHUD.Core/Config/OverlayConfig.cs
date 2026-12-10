@@ -29,6 +29,12 @@ public sealed class GpuOcProfile
     /// </summary>
     public int ClockCeilingMhz { get; set; } = 0;
     public int ClockFloorMhz { get; set; } = 210;
+    /// <summary>
+    /// Optional NvAPI per-point V/F flat-top knee voltage in mV (e.g. 950, 1025, 1085).
+    /// When &gt; 0, PulseHUD applies a native nvapi64.dll (0x0733E009) per-point V/F curve
+    /// (all points &lt;= VfKneeVoltageMv receive +CoreOffsetMhz, higher voltages flattened to knee target).
+    /// </summary>
+    public int VfKneeVoltageMv { get; set; } = 0;
     public bool AutoFan { get; set; } = true;
     public int ManualFanPct { get; set; } = 50;
 }
@@ -144,11 +150,14 @@ public sealed class OverlayConfig
 
     public static List<GpuOcProfile> CreateDefaultOcProfiles() => new()
     {
-        new GpuOcProfile { Name = "Stock",    CoreOffsetMhz = 0,   MemOffsetMhz = 0,    PowerLimitPct = 100, UseMaxPower = false, ClockCeilingMhz = 0,    AutoFan = true, ManualFanPct = 50 },
-        new GpuOcProfile { Name = "Smart UV", CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 2850, AutoFan = true, ManualFanPct = 55 },
-        new GpuOcProfile { Name = "Level 1",  CoreOffsetMhz = 100, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    AutoFan = true, ManualFanPct = 60 },
-        new GpuOcProfile { Name = "Level 2",  CoreOffsetMhz = 200, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    AutoFan = true, ManualFanPct = 65 },
-        new GpuOcProfile { Name = "Level 3",  CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    AutoFan = true, ManualFanPct = 70 }
+        new GpuOcProfile { Name = "Stock",                CoreOffsetMhz = 0,   MemOffsetMhz = 0,    PowerLimitPct = 100, UseMaxPower = false, ClockCeilingMhz = 0,    VfKneeVoltageMv = 0,    AutoFan = true, ManualFanPct = 50 },
+        new GpuOcProfile { Name = "VF Silent 950mV",      CoreOffsetMhz = 345, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 950,  AutoFan = true, ManualFanPct = 55 },
+        new GpuOcProfile { Name = "VF Sweet-Spot 1025mV", CoreOffsetMhz = 315, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 1025, AutoFan = true, ManualFanPct = 60 },
+        new GpuOcProfile { Name = "VF High-Tier 1085mV",  CoreOffsetMhz = 315, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 1085, AutoFan = true, ManualFanPct = 65 },
+        new GpuOcProfile { Name = "Smart UV",             CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 2850, VfKneeVoltageMv = 0,    AutoFan = true, ManualFanPct = 55 },
+        new GpuOcProfile { Name = "Level 1",              CoreOffsetMhz = 100, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 0,    AutoFan = true, ManualFanPct = 60 },
+        new GpuOcProfile { Name = "Level 2",              CoreOffsetMhz = 200, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 0,    AutoFan = true, ManualFanPct = 65 },
+        new GpuOcProfile { Name = "Level 3",              CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 0,    AutoFan = true, ManualFanPct = 70 }
     };
 
     public OverlayConfig Clone()

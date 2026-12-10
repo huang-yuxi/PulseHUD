@@ -22,7 +22,9 @@ public sealed record GpuTuningState(
     int ActiveClockCeilingMhz,
     int CurrentFanPct,
     int NumFans,
-    string StatusMessage
+    string StatusMessage,
+    int ActiveVfKneeVoltageMv = 0,
+    int ActiveVfFlatTargetMhz = 0
 )
 {
     public int PowerLimitPct => PowerDefaultWatts > 0
@@ -62,9 +64,14 @@ public sealed class NvmlOverclockService : IDisposable
     private IntPtr _device;
     private bool _disposed;
     private int _activeClockCeilingMhz;
+    private int _activeVfKneeVoltageMv;
+    private int _activeVfFlatTargetMhz;
+    private readonly NvApiVfCurveService _vfCurveService = new();
 
     public bool IsAvailable => _initialized && _device != IntPtr.Zero;
     public int ActiveClockCeilingMhz => _activeClockCeilingMhz;
+    public int ActiveVfKneeVoltageMv => _activeVfKneeVoltageMv;
+    public int ActiveVfFlatTargetMhz => _activeVfFlatTargetMhz;
 
     public NvmlOverclockService()
     {
@@ -210,9 +217,12 @@ public sealed class NvmlOverclockService : IDisposable
         }
         catch { }
 
+        string vfStr = _activeVfKneeVoltageMv > 0
+            ? $" · VF Flat {_activeVfKneeVoltageMv}mV->{_activeVfFlatTargetMhz}MHz"
+            : "";
         string capStr = _activeClockCeilingMhz > 0 ? $" · Cap {_activeClockCeilingMhz}MHz" : "";
         string status = clkSupported || powerSupported
-            ? $"NVML Ready · Core {coreCur:+#;-#;0} MHz{capStr} · VRAM {abMemCur:+#;-#;0} MHz (NVML {memCur:+#;-#;0}) · Power {pwrCur}W (Max {pwrMax}W)"
+            ? $"NVML Ready · Core {coreCur:+#;-#;0} MHz{vfStr}{capStr} · VRAM {abMemCur:+#;-#;0} MHz (NVML {memCur:+#;-#;0}) · Power {pwrCur}W (Max {pwrMax}W)"
             : "NVML tuning APIs not exposed by driver";
 
         return new GpuTuningState(
@@ -234,7 +244,9 @@ public sealed class NvmlOverclockService : IDisposable
             ActiveClockCeilingMhz: _activeClockCeilingMhz,
             CurrentFanPct: curFan,
             NumFans: numFans,
-            StatusMessage: status);
+            StatusMessage: status,
+            ActiveVfKneeVoltageMv: _activeVfKneeVoltageMv,
+            ActiveVfFlatTargetMhz: _activeVfFlatTargetMhz);
     }
 
     public TuningApplyResult ApplyProfile(GpuOcProfile profile)
@@ -249,19 +261,35 @@ public sealed class NvmlOverclockService : IDisposable
         int safeCore = ClampOffset(profile.CoreOffsetMhz, state.CoreMinMhz, state.CoreMaxMhz);
         int safeAbMem = ClampOffset(profile.MemOffsetMhz, state.MemMinMhz, state.MemMaxMhz);
         int nvmlMem = ToNvmlMemOffset(safeAbMem, state.MemNvmlMultiplier);
+        bool isPerPointVf = profile.VfKneeVoltageMv > 0;
 
-        // 1. Apply Core & Memory clock offsets
+        // If transitioning off a per-point V/F curve back to Stock or uniform NVML OC, clear NvAPI per-point deltas FIRST
+        if (!isPerPointVf && (_activeVfKneeVoltageMv > 0 || (safeCore == 0 && safeAbMem == 0 && profile.ClockCeilingMhz == 0)))
+        {
+            if (_vfCurveService.IsAvailable)
+            {
+                _vfCurveService.ResetCurve();
+            }
+            _activeVfKneeVoltageMv = 0;
+            _activeVfFlatTargetMhz = 0;
+        }
+
+        // 1. Apply NVML Memory (and Core if not Per-Point V/F) offsets FIRST
+        // CRITICAL ORDERING: NVML must run BEFORE NvAPI SetControl(0x0733E009), because calling NVML after NvAPI wipes custom V/F curves!
         if (state.ClockOffsetSupported)
         {
-            int rcCore = SetClockOffset(NvmlClockGraphics, safeCore);
-            if (rcCore != 0)
+            if (!isPerPointVf)
             {
-                anyFailure = true;
-                notes.Add($"Core OC failed ({DecodeNvmlError(rcCore)})");
-            }
-            else
-            {
-                notes.Add($"Core {safeCore:+#;-#;0}MHz");
+                int rcCore = SetClockOffset(NvmlClockGraphics, safeCore);
+                if (rcCore != 0)
+                {
+                    anyFailure = true;
+                    notes.Add($"Core OC failed ({DecodeNvmlError(rcCore)})");
+                }
+                else
+                {
+                    notes.Add($"Core {safeCore:+#;-#;0}MHz");
+                }
             }
 
             int rcMem = SetClockOffset(NvmlClockMem, nvmlMem);
@@ -276,8 +304,8 @@ public sealed class NvmlOverclockService : IDisposable
             }
         }
 
-        // 1b. Apply or reset Flat-Top Clock Ceiling (Shift + Ceiling smart undervolt/cap)
-        if (profile.ClockCeilingMhz > 0)
+        // 1b. Apply or reset Flat-Top Clock Ceiling (always unlock NVML clocks when using NvAPI per-point V/F!)
+        if (!isPerPointVf && profile.ClockCeilingMhz > 0)
         {
             uint capMax = (uint)Math.Clamp(profile.ClockCeilingMhz, 1500, 3400);
             uint capMin = (uint)Math.Clamp(profile.ClockFloorMhz, 0, (int)capMax);
@@ -343,6 +371,25 @@ public sealed class NvmlOverclockService : IDisposable
             else
             {
                 notes.Add(profile.AutoFan ? "Fan Auto" : $"Fan {Math.Clamp(profile.ManualFanPct, 30, 100)}%");
+            }
+        }
+
+        // 4. Apply NvAPI Per-Point V/F Flat-Top Curve LAST (after NVML VRAM/Power/Clock-Unlock)
+        if (isPerPointVf)
+        {
+            var vfRes = _vfCurveService.ApplyFlatTopCurve(profile.VfKneeVoltageMv, safeCore);
+            if (!vfRes.Success)
+            {
+                anyFailure = true;
+                _activeVfKneeVoltageMv = 0;
+                _activeVfFlatTargetMhz = 0;
+                notes.Insert(0, vfRes.Message);
+            }
+            else
+            {
+                _activeVfKneeVoltageMv = vfRes.KneeVoltageMv;
+                _activeVfFlatTargetMhz = vfRes.FlatTargetMhz;
+                notes.Insert(0, vfRes.Message);
             }
         }
 
@@ -421,6 +468,7 @@ public sealed class NvmlOverclockService : IDisposable
         bool driverIsStock = liveState.CoreOffsetMhz == 0 &&
                              liveState.MemOffsetMhz == 0 &&
                              liveState.ActiveClockCeilingMhz == 0 &&
+                             liveState.ActiveVfKneeVoltageMv == 0 &&
                              (liveState.PowerDefaultWatts <= 0 || liveState.PowerLimitWatts <= liveState.PowerDefaultWatts);
 
         if (driverIsStock)
@@ -428,8 +476,14 @@ public sealed class NvmlOverclockService : IDisposable
             return "Stock";
         }
 
-        // If the saved profile matches current core & mem offsets, keep it
+        // If the saved profile is a per-point V/F curve and VRAM + power are active, keep it
         var saved = profiles.FirstOrDefault(p => p.Name.Equals(savedName, StringComparison.OrdinalIgnoreCase));
+        if (saved != null && saved.VfKneeVoltageMv > 0 && saved.MemOffsetMhz == liveState.MemOffsetMhz)
+        {
+            return saved.Name;
+        }
+
+        // If the saved profile matches current core & mem offsets, keep it
         if (saved != null && saved.CoreOffsetMhz == liveState.CoreOffsetMhz && saved.MemOffsetMhz == liveState.MemOffsetMhz)
         {
             return saved.Name;

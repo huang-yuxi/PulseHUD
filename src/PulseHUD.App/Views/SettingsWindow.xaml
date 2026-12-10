@@ -264,8 +264,16 @@
                         <!-- Visual V/F Curve Preview -->
                         <controls:VfCurveControl x:Name="VfCurvePreview" Height="118" Margin="0,0,0,10"/>
 
-                        <!-- 1-Click Quick OC Level Buttons -->
-                        <TextBlock Text="1-Click Presets (All OC Levels: 34 Gbps [+3000 VRAM] · Max Power 600W)" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <!-- 1-Click Verified Per-Point NvAPI V/F Curve Presets -->
+                        <TextBlock Text="Verified Per-Point NvAPI V/F Curves (RTX 5090 Pareto · 34 Gbps VRAM · 0 TDRs)" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="3" Margin="0,0,0,10">
+                            <Button Content="VF Silent 950mV&#x0a;+345 · -55W vs Stock" Margin="0,0,6,0" Background="#0F3D3E" BorderBrush="#34D399" ToolTip="950mV Flat-Top (+345 MHz) · Speed Way +1.2% / Port Royal +0.0% while saving ~55W &amp; 3-4°C" Click="BtnQuickVfSilent_Click"/>
+                            <Button Content="VF Sweet-Spot 1025mV ★&#x0a;+315 · +4.6% &amp; -7W" Margin="0,0,6,0" Background="#134E4A" BorderBrush="#2DD4BF" ToolTip="Recommended Daily: 1025mV Flat-Top (+315 MHz) · Speed Way +4.6% / Port Royal +3.6% while drawing 7-12W less than Stock" Click="BtnQuickVfSweetSpot_Click"/>
+                            <Button Content="VF High-Tier 1085mV&#x0a;+315 · +5.3% Peak" Background="#3B1D5E" BorderBrush="#A78BFA" ToolTip="High-Tier Pareto: 1085mV Flat-Top (+315 MHz) · Port Royal +5.3% / Speed Way +5.2%" Click="BtnQuickVfHighTier_Click"/>
+                        </UniformGrid>
+
+                        <!-- 1-Click Standard NVML Presets -->
+                        <TextBlock Text="Standard NVML Presets (Stock · Uniform Offset + Clock Cap)" FontWeight="SemiBold" Margin="0,0,0,6"/>
                         <UniformGrid Columns="5" Margin="0,0,0,10">
                             <Button Content="Stock&#x0a;+0 / 28G" Margin="0,0,5,0" Background="#1E293B" BorderBrush="#475569" Click="BtnQuickStock_Click"/>
                             <Button Content="Smart UV&#x0a;+250·Cap2850" Margin="0,0,5,0" Background="#0F3D3E" BorderBrush="#34D399" Click="BtnQuickSmartUv_Click"/>

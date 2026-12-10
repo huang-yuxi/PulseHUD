@@ -269,21 +269,43 @@ public partial class SettingsWindow : Window
         LblManualFan.Text = autoFan ? $"Auto (Now {_ocState.CurrentFanPct}%)" : $"{fanPct}%";
 
         var snap = _getSnapshot();
-        VfCurvePreview.UpdateCurve(core, capMhz, snap.Gpu.GraphicsClockMhz, snap.Gpu.ThrottleReason);
+        int previewCapMhz = capMhz;
+        if (previewCapMhz == 0 && ComboOcProfile.SelectedItem is string selName)
+        {
+            var selProf = _draft.OcProfiles.FirstOrDefault(p => p.Name.Equals(selName, StringComparison.OrdinalIgnoreCase));
+            if (selProf != null && selProf.VfKneeVoltageMv > 0)
+            {
+                // Approximate RTX 5090 flat-top ceiling for visual preview
+                int approxBase = selProf.VfKneeVoltageMv switch
+                {
+                    <= 950 => 2520,
+                    <= 1025 => 2775,
+                    _ => 2880
+                };
+                previewCapMhz = approxBase + core;
+                LblClockCeiling.Text = $"NvAPI Per-Point V/F Flat @ {selProf.VfKneeVoltageMv} mV (~{previewCapMhz} MHz)";
+            }
+        }
+        VfCurvePreview.UpdateCurve(core, previewCapMhz, snap.Gpu.GraphicsClockMhz, snap.Gpu.ThrottleReason);
     }
 
-    private GpuOcProfile BuildProfileFromOcSliders(string name) => new()
+    private GpuOcProfile BuildProfileFromOcSliders(string name)
     {
-        Name = name,
-        CoreOffsetMhz = (int)Math.Round(SliderCoreOffset.Value),
-        MemOffsetMhz = (int)Math.Round(SliderMemOffset.Value),
-        PowerLimitPct = (int)Math.Round(SliderPowerLimit.Value),
-        UseMaxPower = ChkMaxPower.IsChecked == true,
-        ClockCeilingMhz = ChkClockCeiling.IsChecked == true ? (int)Math.Round(SliderClockCeiling.Value) : 0,
-        ClockFloorMhz = 210,
-        AutoFan = ChkAutoFan.IsChecked != false,
-        ManualFanPct = (int)Math.Round(SliderManualFan.Value)
-    };
+        var existing = _draft.OcProfiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return new GpuOcProfile
+        {
+            Name = name,
+            CoreOffsetMhz = (int)Math.Round(SliderCoreOffset.Value),
+            MemOffsetMhz = (int)Math.Round(SliderMemOffset.Value),
+            PowerLimitPct = (int)Math.Round(SliderPowerLimit.Value),
+            UseMaxPower = ChkMaxPower.IsChecked == true,
+            ClockCeilingMhz = ChkClockCeiling.IsChecked == true ? (int)Math.Round(SliderClockCeiling.Value) : 0,
+            ClockFloorMhz = 210,
+            VfKneeVoltageMv = existing?.VfKneeVoltageMv ?? 0,
+            AutoFan = ChkAutoFan.IsChecked != false,
+            ManualFanPct = (int)Math.Round(SliderManualFan.Value)
+        };
+    }
 
     private void ComboOcProfile_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
@@ -362,6 +384,9 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void BtnQuickVfSilent_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("VF Silent 950mV");
+    private void BtnQuickVfSweetSpot_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("VF Sweet-Spot 1025mV");
+    private void BtnQuickVfHighTier_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("VF High-Tier 1085mV");
     private void BtnQuickStock_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Stock");
     private void BtnQuickSmartUv_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Smart UV");
     private void BtnQuickLevel1_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Level 1");

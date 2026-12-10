@@ -42,7 +42,7 @@ public sealed class ConfigService
             var cfg = JsonSerializer.Deserialize<OverlayConfig>(json, JsonOptions);
             if (cfg == null) return new OverlayConfig();
 
-            // Migrate legacy placeholder OC profiles or ensure Smart UV preset is present
+            // Migrate legacy placeholder OC profiles and ensure Smart UV + verified Per-Point V/F presets exist
             if (cfg.OcProfiles == null || cfg.OcProfiles.Count == 0 ||
                 !cfg.OcProfiles.Any(p => p.Name.Equals("Level 1", StringComparison.OrdinalIgnoreCase)))
             {
@@ -50,11 +50,30 @@ public sealed class ConfigService
                 cfg.ActiveOcProfileName = "Stock";
                 Save(cfg);
             }
-            else if (!cfg.OcProfiles.Any(p => p.Name.Equals("Smart UV", StringComparison.OrdinalIgnoreCase)))
+            else
             {
-                var smartUv = OverlayConfig.CreateDefaultOcProfiles().First(p => p.Name == "Smart UV");
-                cfg.OcProfiles.Insert(1, smartUv);
-                Save(cfg);
+                bool migrated = false;
+                var defaults = OverlayConfig.CreateDefaultOcProfiles();
+                int insertAt = cfg.OcProfiles.FindIndex(p => p.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase));
+                insertAt = insertAt >= 0 ? insertAt + 1 : 0;
+
+                foreach (var defName in new[] { "VF Silent 950mV", "VF Sweet-Spot 1025mV", "VF High-Tier 1085mV", "Smart UV" })
+                {
+                    if (!cfg.OcProfiles.Any(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var defProf = defaults.First(p => p.Name == defName);
+                        cfg.OcProfiles.Insert(Math.Min(insertAt, cfg.OcProfiles.Count), defProf);
+                        insertAt++;
+                        migrated = true;
+                    }
+                    else
+                    {
+                        int existingIdx = cfg.OcProfiles.FindIndex(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase));
+                        if (existingIdx >= insertAt) insertAt = existingIdx + 1;
+                    }
+                }
+
+                if (migrated) Save(cfg);
             }
             if (string.IsNullOrWhiteSpace(cfg.Hotkeys.RunAbBenchmark))
             {

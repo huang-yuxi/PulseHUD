@@ -106,13 +106,31 @@ public sealed class TrayIconManager : IDisposable
         _graphItem.Checked = config.Layout == HudLayoutMode.GraphHud;
 
         _ocMenu.DropDownItems.Clear();
+        bool addedVfSeparator = false;
+        bool hadVfProfiles = config.OcProfiles.Any(p => p.VfKneeVoltageMv > 0);
         foreach (var profile in config.OcProfiles)
         {
+            if (hadVfProfiles && !addedVfSeparator && profile.VfKneeVoltageMv <= 0 &&
+                !profile.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase))
+            {
+                _ocMenu.DropDownItems.Add(new ToolStripSeparator());
+                addedVfSeparator = true;
+            }
+
             string name = profile.Name;
-            string capText = profile.ClockCeilingMhz > 0 ? $" · Cap {profile.ClockCeilingMhz}" : "";
             string pwrText = profile.UseMaxPower ? "MAX W" : $"{profile.PowerLimitPct}%W";
             int gbps = 28 + (profile.MemOffsetMhz * 2) / 1000;
-            string label = $"{profile.Name} ({profile.CoreOffsetMhz:+#;-#;0} Core{capText} · {gbps}G VRAM · {pwrText})";
+            string label;
+            if (profile.VfKneeVoltageMv > 0)
+            {
+                label = $"{profile.Name} ({profile.VfKneeVoltageMv}mV Flat · {profile.CoreOffsetMhz:+#;-#;0} · {gbps}G VRAM · {pwrText})";
+            }
+            else
+            {
+                string capText = profile.ClockCeilingMhz > 0 ? $" · Cap {profile.ClockCeilingMhz}" : "";
+                label = $"{profile.Name} ({profile.CoreOffsetMhz:+#;-#;0} Core{capText} · {gbps}G VRAM · {pwrText})";
+            }
+
             var item = new ToolStripMenuItem(label, null, (_, _) => OcProfileSelected?.Invoke(name))
             {
                 Checked = string.Equals(config.ActiveOcProfileName, name, StringComparison.OrdinalIgnoreCase)

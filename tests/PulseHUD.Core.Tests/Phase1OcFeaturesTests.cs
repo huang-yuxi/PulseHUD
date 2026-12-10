@@ -8,15 +8,25 @@ namespace PulseHUD.Core.Tests;
 public class Phase1OcFeaturesTests
 {
     [Fact]
-    public void DefaultProfiles_IncludeSmartUvAndThree32GbpsLevels()
+    public void DefaultProfiles_IncludeVerifiedPerPointVfSmartUvAndThreeLevels()
     {
         var profiles = OverlayConfig.CreateDefaultOcProfiles();
-        Assert.Equal(5, profiles.Count);
+        Assert.Equal(8, profiles.Count);
+
+        var vf950 = profiles.Single(p => p.Name == "VF Silent 950mV");
+        Assert.Equal((345, 3000, 950, 0, true), (vf950.CoreOffsetMhz, vf950.MemOffsetMhz, vf950.VfKneeVoltageMv, vf950.ClockCeilingMhz, vf950.UseMaxPower));
+
+        var vf1025 = profiles.Single(p => p.Name == "VF Sweet-Spot 1025mV");
+        Assert.Equal((315, 3000, 1025, 0, true), (vf1025.CoreOffsetMhz, vf1025.MemOffsetMhz, vf1025.VfKneeVoltageMv, vf1025.ClockCeilingMhz, vf1025.UseMaxPower));
+
+        var vf1085 = profiles.Single(p => p.Name == "VF High-Tier 1085mV");
+        Assert.Equal((315, 3000, 1085, 0, true), (vf1085.CoreOffsetMhz, vf1085.MemOffsetMhz, vf1085.VfKneeVoltageMv, vf1085.ClockCeilingMhz, vf1085.UseMaxPower));
 
         var uv = profiles.Single(p => p.Name == "Smart UV");
         Assert.Equal(250, uv.CoreOffsetMhz);
         Assert.Equal(3000, uv.MemOffsetMhz);
         Assert.Equal(2850, uv.ClockCeilingMhz);
+        Assert.Equal(0, uv.VfKneeVoltageMv);
         Assert.True(uv.UseMaxPower);
 
         var l1 = profiles.Single(p => p.Name == "Level 1");
@@ -171,5 +181,80 @@ public class Phase1OcFeaturesTests
 
         var uvLive = stockLive with { CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitWatts = 600 };
         Assert.Equal("Smart UV", NvmlOverclockService.ReconcileActiveProfileName("Smart UV", uvLive, profiles));
+    }
+
+    [Fact]
+    public void NvApiVfCurve_ExtractsStrictlyMonotonicPointsAndStopsBeforeAuxPoint()
+    {
+        uint[] freqs = { 1_920_000, 2_520_000, 2_775_000, 3_150_000, 405_000 };
+        uint[] volts = {   900_000,   950_000, 1_025_000, 1_240_000, 530_000 };
+        int[] deltas = {         0,         0,         0,         0,       0 };
+
+        var pts = NvApiVfCurveService.ExtractMonotonicCorePoints(freqs, volts, deltas);
+        Assert.Equal(4, pts.Count);
+        Assert.Equal(1240.0, pts[^1].VoltageMv);
+    }
+
+    [Fact]
+    public void NvApiVfCurve_ComputeFlatTopPlan_FlattensAboveKneeAndPreservesLowShift()
+    {
+        var pts = new List<VfPointSample>
+        {
+            new(72,  900.0, 1920, 1920, 0),
+            new(80,  950.0, 2520, 2520, 0),
+            new(92, 1025.0, 2775, 2775, 0),
+            new(101,1085.0, 2880, 2880, 0),
+            new(126,1240.0, 3150, 3150, 0)
+        };
+
+        var plan950 = NvApiVfCurveService.ComputeFlatTopPlan(pts, targetVoltageMv: 950, lowShiftMhz: 345);
+        Assert.Equal(2865, plan950.FlatTargetMhz);
+        Assert.Equal(345, plan950.PerPointDeltaMhz[0]);   // 900mV <= 950mV -> +345
+        Assert.Equal(345, plan950.PerPointDeltaMhz[1]);   // 950mV == knee -> +345
+        Assert.Equal(90, plan950.PerPointDeltaMhz[2]);    // 2865 - 2775 = +90
+        Assert.Equal(-15, plan950.PerPointDeltaMhz[3]);   // 2865 - 2880 = -15
+        Assert.Equal(-285, plan950.PerPointDeltaMhz[4]);  // 2865 - 3150 = -285
+
+        var plan1025 = NvApiVfCurveService.ComputeFlatTopPlan(pts, targetVoltageMv: 1025, lowShiftMhz: 315);
+        Assert.Equal(3090, plan1025.FlatTargetMhz);
+        Assert.Equal(315, plan1025.PerPointDeltaMhz[2]);  // 1025mV == knee -> +315
+        Assert.Equal(-60, plan1025.PerPointDeltaMhz[4]);  // 3090 - 3150 = -60
+    }
+
+    [Fact]
+    public void ConfigService_MigratesExistingConfigToIncludeVerifiedVfPresets()
+    {
+        var tempCfg = Path.Combine(Path.GetTempPath(), $"pulsehud_cfg_{Guid.NewGuid():N}.json");
+        try
+        {
+            var legacy = new OverlayConfig
+            {
+                OcProfiles = new List<GpuOcProfile>
+                {
+                    new() { Name = "Stock" },
+                    new() { Name = "Smart UV", CoreOffsetMhz = 250, MemOffsetMhz = 3000, ClockCeilingMhz = 2850, UseMaxPower = true },
+                    new() { Name = "Level 1", CoreOffsetMhz = 100, MemOffsetMhz = 3000, UseMaxPower = true }
+                }
+            };
+            var svc = new ConfigService(tempCfg);
+            svc.Save(legacy);
+
+            var loaded = svc.Load();
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Silent 950mV" && p.VfKneeVoltageMv == 950 && p.CoreOffsetMhz == 345);
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Sweet-Spot 1025mV" && p.VfKneeVoltageMv == 1025 && p.CoreOffsetMhz == 315);
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF High-Tier 1085mV" && p.VfKneeVoltageMv == 1085 && p.CoreOffsetMhz == 315);
+        }
+        finally
+        {
+            if (File.Exists(tempCfg)) File.Delete(tempCfg);
+        }
+    }
+
+    [Fact]
+    public void ThermalWatchdog_StepsDownThroughPerPointVfLadder()
+    {
+        Assert.Equal("VF Sweet-Spot 1025mV", OcAutomationController.GetNextLowerProfile("VF High-Tier 1085mV"));
+        Assert.Equal("VF Silent 950mV", OcAutomationController.GetNextLowerProfile("VF Sweet-Spot 1025mV"));
+        Assert.Equal("Stock", OcAutomationController.GetNextLowerProfile("VF Silent 950mV"));
     }
 }
