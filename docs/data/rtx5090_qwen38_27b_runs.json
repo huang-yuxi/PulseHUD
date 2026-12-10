@@ -1,0 +1,436 @@
+[
+  {
+    "id": "ai_01_stock",
+    "label": "Stock (+0 / 28G)",
+    "category": "Stock",
+    "prompt_n": 4706,
+    "prefill_tps": 3797.6,
+    "prefill_tps_runs": [
+      3753.3,
+      3797.6,
+      3810.4
+    ],
+    "prefill_power_w": 536.5,
+    "prefill_power_peak_w": 558.0,
+    "prefill_core_avg": 2695.1,
+    "prefill_temp_c": 67,
+    "decode_tps": 76.5,
+    "decode_tps_runs": [
+      76.3,
+      76.5,
+      77.19
+    ],
+    "decode_power_w": 524.7,
+    "decode_power_peak_w": 548.9,
+    "decode_core_avg": 2802.6,
+    "decode_mem_mhz": 13801,
+    "decode_temp_c": 66,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_02_stock_vram34",
+    "label": "Stock Core + 34G VRAM",
+    "category": "VramOnly",
+    "prompt_n": 4706,
+    "prefill_tps": 3808.2,
+    "prefill_tps_runs": [
+      3812.2,
+      3808.2,
+      3800.6
+    ],
+    "prefill_power_w": 541.4,
+    "prefill_power_peak_w": 554.3,
+    "prefill_core_avg": 2670.1,
+    "prefill_temp_c": 71,
+    "decode_tps": 79.69,
+    "decode_tps_runs": [
+      79.55,
+      80.79,
+      79.69
+    ],
+    "decode_power_w": 536.4,
+    "decode_power_peak_w": 548.6,
+    "decode_core_avg": 2738.4,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 69,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_03_pl350",
+    "label": "PL 350W (+255 / 34G)",
+    "category": "PowerLimit",
+    "prompt_n": 4706,
+    "prefill_tps": 3288.2,
+    "prefill_tps_runs": [
+      3289.1,
+      3288.2,
+      3285.1
+    ],
+    "prefill_power_w": 397.3,
+    "prefill_power_peak_w": 414.1,
+    "prefill_core_avg": 2356.2,
+    "prefill_temp_c": 68,
+    "decode_tps": 73.45,
+    "decode_tps_runs": [
+      74.03,
+      73.17,
+      73.45
+    ],
+    "decode_power_w": 395.8,
+    "decode_power_peak_w": 410.8,
+    "decode_core_avg": 2088.6,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 65,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_04_pl450",
+    "label": "PL 450W (+255 / 34G)",
+    "category": "PowerLimit",
+    "prompt_n": 4706,
+    "prefill_tps": 3533.5,
+    "prefill_tps_runs": [
+      3533.5,
+      3530.4,
+      3537.8
+    ],
+    "prefill_power_w": 445.7,
+    "prefill_power_peak_w": 462.2,
+    "prefill_core_avg": 2538.9,
+    "prefill_temp_c": 72,
+    "decode_tps": 77.84,
+    "decode_tps_runs": [
+      77.47,
+      77.84,
+      78.03
+    ],
+    "decode_power_w": 444.9,
+    "decode_power_peak_w": 463.5,
+    "decode_core_avg": 2420,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 68,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_05_vf_825_900",
+    "label": "VF 825mV (+900 / 34G)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 2841.0,
+    "prefill_tps_runs": [
+      2833.8,
+      2843.2,
+      2841.0
+    ],
+    "prefill_power_w": 478.6,
+    "prefill_power_peak_w": 503.3,
+    "prefill_core_avg": 1831.6,
+    "prefill_temp_c": 75,
+    "decode_tps": 64.84,
+    "decode_tps_runs": [
+      65.27,
+      64.82,
+      64.84
+    ],
+    "decode_power_w": 452.7,
+    "decode_power_peak_w": 467.2,
+    "decode_core_avg": 1867.2,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 71,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_06_vf_850_900",
+    "label": "VF 850mV (+900 / 34G)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 3142.7,
+    "prefill_tps_runs": [
+      3149.9,
+      3142.7,
+      3131.4
+    ],
+    "prefill_power_w": 334.3,
+    "prefill_power_peak_w": 353.1,
+    "prefill_core_avg": 2127.9,
+    "prefill_temp_c": 69,
+    "decode_tps": 66.97,
+    "decode_tps_runs": [
+      66.58,
+      67.32,
+      66.97
+    ],
+    "decode_power_w": 336.1,
+    "decode_power_peak_w": 347.1,
+    "decode_core_avg": 2115.3,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 65,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_07_vf_875_900",
+    "label": "VF Ultra-Eco 875mV (+900)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 3589.5,
+    "prefill_tps_runs": [
+      3595.7,
+      3574.4,
+      3589.5
+    ],
+    "prefill_power_w": 427.5,
+    "prefill_power_peak_w": 459.3,
+    "prefill_core_avg": 2459.3,
+    "prefill_temp_c": 72,
+    "decode_tps": 75.51,
+    "decode_tps_runs": [
+      76.03,
+      75.51,
+      75.33
+    ],
+    "decode_power_w": 434.7,
+    "decode_power_peak_w": 447.1,
+    "decode_core_avg": 2482,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 69,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_08_vf_900_600",
+    "label": "VF 900mV (+600 / 34G)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 3592.5,
+    "prefill_tps_runs": [
+      3580.8,
+      3594.5,
+      3592.5
+    ],
+    "prefill_power_w": 422.8,
+    "prefill_power_peak_w": 450.7,
+    "prefill_core_avg": 2465.5,
+    "prefill_temp_c": 73,
+    "decode_tps": 76.11,
+    "decode_tps_runs": [
+      76.07,
+      76.11,
+      76.98
+    ],
+    "decode_power_w": 414.1,
+    "decode_power_peak_w": 428.4,
+    "decode_core_avg": 2398.8,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 69,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_09_vf_900_900",
+    "label": "VF Silent 900mV (+900)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 3895.9,
+    "prefill_tps_runs": [
+      3886.9,
+      3899.6,
+      3895.9
+    ],
+    "prefill_power_w": 465.6,
+    "prefill_power_peak_w": 499.9,
+    "prefill_core_avg": 2723.6,
+    "prefill_temp_c": 75,
+    "decode_tps": 80.66,
+    "decode_tps_runs": [
+      80.42,
+      81.55,
+      80.66
+    ],
+    "decode_power_w": 454.0,
+    "decode_power_peak_w": 468.9,
+    "decode_core_avg": 2623.1,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 70,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_10_vf_950_375",
+    "label": "VF 950mV (+375 / 34G)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 3876.2,
+    "prefill_tps_runs": [
+      3869.2,
+      3876.2,
+      3883.9
+    ],
+    "prefill_power_w": 509.6,
+    "prefill_power_peak_w": 528.4,
+    "prefill_core_avg": 2719.8,
+    "prefill_temp_c": 77,
+    "decode_tps": 80.83,
+    "decode_tps_runs": [
+      81.62,
+      80.83,
+      80.39
+    ],
+    "decode_power_w": 479.5,
+    "decode_power_peak_w": 493.1,
+    "decode_core_avg": 2657.9,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 72,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_11_vf_1025_315",
+    "label": "VF Sweet-Spot 1025mV (+315)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 4001.6,
+    "prefill_tps_runs": [
+      4001.6,
+      4005.4,
+      4000.8
+    ],
+    "prefill_power_w": 548.9,
+    "prefill_power_peak_w": 573.1,
+    "prefill_core_avg": 2846.8,
+    "prefill_temp_c": 79,
+    "decode_tps": 81.15,
+    "decode_tps_runs": [
+      81.15,
+      80.36,
+      81.51
+    ],
+    "decode_power_w": 493.4,
+    "decode_power_peak_w": 508.2,
+    "decode_core_avg": 2721.5,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 72,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_12_vf_1085_315",
+    "label": "VF High-Tier 1085mV (+315)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 4028.3,
+    "prefill_tps_runs": [
+      4030.1,
+      4028.3,
+      4001.8
+    ],
+    "prefill_power_w": 564.8,
+    "prefill_power_peak_w": 589.6,
+    "prefill_core_avg": 2900.7,
+    "prefill_temp_c": 79,
+    "decode_tps": 81.34,
+    "decode_tps_runs": [
+      80.43,
+      81.34,
+      81.38
+    ],
+    "decode_power_w": 492.3,
+    "decode_power_peak_w": 508.1,
+    "decode_core_avg": 2720.7,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 73,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_13_vf_taper_peak",
+    "label": "VF Taper Peak (+390->+240)",
+    "category": "PerPointVF",
+    "prompt_n": 4706,
+    "prefill_tps": 4071.6,
+    "prefill_tps_runs": [
+      4071.6,
+      4073.7,
+      4066.0
+    ],
+    "prefill_power_w": 564.3,
+    "prefill_power_peak_w": 577.2,
+    "prefill_core_avg": 2945.1,
+    "prefill_temp_c": 80,
+    "decode_tps": 80.87,
+    "decode_tps_runs": [
+      80.87,
+      81.57,
+      80.29
+    ],
+    "decode_power_w": 483.6,
+    "decode_power_peak_w": 495.6,
+    "decode_core_avg": 2669.1,
+    "decode_mem_mhz": 16801,
+    "decode_temp_c": 73,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  },
+  {
+    "id": "ai_14_vf_taper_28g",
+    "label": "VF Taper Peak (28G VRAM)",
+    "category": "CoreOnly",
+    "prompt_n": 4706,
+    "prefill_tps": 4049.2,
+    "prefill_tps_runs": [
+      4049.2,
+      4062.4,
+      4049.1
+    ],
+    "prefill_power_w": 568.6,
+    "prefill_power_peak_w": 588.8,
+    "prefill_core_avg": 2960.3,
+    "prefill_temp_c": 79,
+    "decode_tps": 77.02,
+    "decode_tps_runs": [
+      76.91,
+      77.02,
+      77.05
+    ],
+    "decode_power_w": 486.5,
+    "decode_power_peak_w": 499.9,
+    "decode_core_avg": 2878.7,
+    "decode_mem_mhz": 13801,
+    "decode_temp_c": 73,
+    "decode_hash": "d6b22fcf7694",
+    "sdc_exact_match": true,
+    "tdr_count": 0,
+    "passed": true
+  }
+]
