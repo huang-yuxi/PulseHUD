@@ -57,7 +57,17 @@ public sealed class ConfigService
                 int insertAt = cfg.OcProfiles.FindIndex(p => p.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase));
                 insertAt = insertAt >= 0 ? insertAt + 1 : 0;
 
-                foreach (var defName in new[] { "VF Silent 950mV", "VF Sweet-Spot 1025mV", "VF High-Tier 1085mV", "VF Taper Peak", "Smart UV" })
+                // Replace legacy VF Silent 950mV with superior 2/2-verified VF Silent 900mV (+900 MHz, +54 pts at -24 W)
+                int old950Idx = cfg.OcProfiles.FindIndex(p => p.Name.Equals("VF Silent 950mV", StringComparison.OrdinalIgnoreCase));
+                if (old950Idx >= 0 && !cfg.OcProfiles.Any(p => p.Name.Equals("VF Silent 900mV", StringComparison.OrdinalIgnoreCase)))
+                {
+                    cfg.OcProfiles[old950Idx] = defaults.First(p => p.Name == "VF Silent 900mV");
+                    if (cfg.ActiveOcProfileName.Equals("VF Silent 950mV", StringComparison.OrdinalIgnoreCase))
+                        cfg.ActiveOcProfileName = "VF Silent 900mV";
+                    migrated = true;
+                }
+
+                foreach (var defName in new[] { "VF Ultra-Eco 875mV", "VF Silent 900mV", "VF Sweet-Spot 1025mV", "VF High-Tier 1085mV", "VF Taper Peak", "Smart UV" })
                 {
                     if (!cfg.OcProfiles.Any(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase)))
                     {
@@ -69,10 +79,12 @@ public sealed class ConfigService
                     else
                     {
                         int existingIdx = cfg.OcProfiles.FindIndex(p => p.Name.Equals(defName, StringComparison.OrdinalIgnoreCase));
-                        // Auto-upgrade legacy VF Silent 950mV (+345 -> +375, 3/3 cross-benchmark verified)
-                        if (defName == "VF Silent 950mV" && cfg.OcProfiles[existingIdx].CoreOffsetMhz == 345 && cfg.OcProfiles[existingIdx].VfKneeVoltageMv == 950)
+                        // Auto-upgrade legacy VF Taper Peak (+345->+270 >1025mV -> +390->+240 >975mV, ties 15,181 at -7.4W)
+                        if (defName == "VF Taper Peak" && cfg.OcProfiles[existingIdx].VfKneeVoltageMv == 1025 && cfg.OcProfiles[existingIdx].CoreOffsetMhz == 345)
                         {
-                            cfg.OcProfiles[existingIdx].CoreOffsetMhz = 375;
+                            cfg.OcProfiles[existingIdx].VfKneeVoltageMv = 975;
+                            cfg.OcProfiles[existingIdx].CoreOffsetMhz = 390;
+                            cfg.OcProfiles[existingIdx].VfTaperHighShiftMhz = 240;
                             migrated = true;
                         }
                         if (existingIdx >= insertAt) insertAt = existingIdx + 1;

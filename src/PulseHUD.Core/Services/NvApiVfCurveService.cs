@@ -110,7 +110,7 @@ public sealed class NvApiVfCurveService
         if (monotonicCorePoints == null || monotonicCorePoints.Count == 0)
             throw new ArgumentException("At least one monotonic core V/F point is required.", nameof(monotonicCorePoints));
 
-        int clampedShift = Math.Clamp(lowShiftMhz, -500, 500);
+        int clampedShift = Math.Clamp(lowShiftMhz, -500, 1000);
         int kneePos = 0;
         double bestDiff = double.MaxValue;
         for (int i = 0; i < monotonicCorePoints.Count; i++)
@@ -133,7 +133,7 @@ public sealed class NvApiVfCurveService
             double desired = pt.VoltageMv <= knee.VoltageMv
                 ? clampedShift
                 : flatTargetMhz - pt.BaseFreqMhz;
-            desired = Math.Clamp(desired, -1000.0, 500.0);
+            desired = Math.Clamp(desired, -1000.0, 1000.0);
             deltas[i] = (int)Math.Round(desired);
         }
 
@@ -155,8 +155,8 @@ public sealed class NvApiVfCurveService
         if (monotonicCorePoints == null || monotonicCorePoints.Count == 0)
             throw new ArgumentException("At least one monotonic core V/F point is required.", nameof(monotonicCorePoints));
 
-        int clampedLow = Math.Clamp(lowShiftMhz, -500, 500);
-        int clampedHigh = Math.Clamp(highShiftMhz, -500, 500);
+        int clampedLow = Math.Clamp(lowShiftMhz, -500, 1000);
+        int clampedHigh = Math.Clamp(highShiftMhz, -500, 1000);
         double maxV = monotonicCorePoints[^1].VoltageMv;
         double spanV = Math.Max(1.0, maxV - taperStartMv);
 
@@ -188,7 +188,7 @@ public sealed class NvApiVfCurveService
                 double raw = clampedLow + (clampedHigh - clampedLow) * frac;
                 desired = Math.Round(raw / 15.0) * 15.0;
             }
-            desired = Math.Clamp(desired, -1000.0, 500.0);
+            desired = Math.Clamp(desired, -1000.0, 1000.0);
             deltas[i] = (int)Math.Round(desired);
         }
 

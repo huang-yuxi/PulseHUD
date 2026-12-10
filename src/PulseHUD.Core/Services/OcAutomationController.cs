@@ -10,7 +10,7 @@ namespace PulseHUD.Core.Services;
 public sealed class OcAutomationController
 {
     private static readonly string[] StepdownLadder = { "Level 3", "Level 2", "Level 1", "Smart UV", "Stock" };
-    private static readonly string[] VfStepdownLadder = { "VF Taper Peak", "VF High-Tier 1085mV", "VF Sweet-Spot 1025mV", "VF Silent 950mV", "Stock" };
+    private static readonly string[] VfStepdownLadder = { "VF Taper Peak", "VF High-Tier 1085mV", "VF Sweet-Spot 1025mV", "VF Silent 900mV", "VF Ultra-Eco 875mV", "Stock" };
 
     private DateTimeOffset? _pendingGameSince;
     private string? _pendingTargetProfile;

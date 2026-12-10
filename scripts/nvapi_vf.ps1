@@ -189,8 +189,8 @@ public static class BlackwellVfTuner {
                         // Flatten every higher-voltage point down to flatFreqMhz!
                         desiredDeltaMhz = flatFreqMhz - baseFreqsMhz[idx];
                     }
-                    // Clamp safely to [-1000, +500] MHz
-                    desiredDeltaMhz = Math.Max(-1000.0, Math.Min(500.0, desiredDeltaMhz));
+                    // Clamp safely to [-1000, +1000] MHz (RTX 5090 Blackwell hardware NVML/NvAPI limit)
+                    desiredDeltaMhz = Math.Max(-1000.0, Math.Min(1000.0, desiredDeltaMhz));
                     int deltaKhz = (int)Math.Round(desiredDeltaMhz) * 1000;
                     Marshal.WriteInt32(pCtrl, 0x44 + idx * 0x24 + 0x14, deltaKhz);
                 }

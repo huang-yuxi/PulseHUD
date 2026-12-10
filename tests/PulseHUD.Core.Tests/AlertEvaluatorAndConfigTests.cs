@@ -93,7 +93,7 @@ public class AlertEvaluatorAndConfigTests
     public void DefaultOcProfiles_MatchRequestedThreeLevels()
     {
         var profiles = OverlayConfig.CreateDefaultOcProfiles();
-        Assert.Equal(9, profiles.Count);
+        Assert.Equal(10, profiles.Count);
 
         var l1 = profiles.Single(p => p.Name == "Level 1");
         var l2 = profiles.Single(p => p.Name == "Level 2");

@@ -11,10 +11,13 @@ public class Phase1OcFeaturesTests
     public void DefaultProfiles_IncludeVerifiedPerPointVfSmartUvAndThreeLevels()
     {
         var profiles = OverlayConfig.CreateDefaultOcProfiles();
-        Assert.Equal(9, profiles.Count);
+        Assert.Equal(10, profiles.Count);
 
-        var vf950 = profiles.Single(p => p.Name == "VF Silent 950mV");
-        Assert.Equal((375, 3000, 950, 0, true), (vf950.CoreOffsetMhz, vf950.MemOffsetMhz, vf950.VfKneeVoltageMv, vf950.ClockCeilingMhz, vf950.UseMaxPower));
+        var vf875 = profiles.Single(p => p.Name == "VF Ultra-Eco 875mV");
+        Assert.Equal((900, 3000, 875, 0, true), (vf875.CoreOffsetMhz, vf875.MemOffsetMhz, vf875.VfKneeVoltageMv, vf875.ClockCeilingMhz, vf875.UseMaxPower));
+
+        var vf900 = profiles.Single(p => p.Name == "VF Silent 900mV");
+        Assert.Equal((900, 3000, 900, 0, true), (vf900.CoreOffsetMhz, vf900.MemOffsetMhz, vf900.VfKneeVoltageMv, vf900.ClockCeilingMhz, vf900.UseMaxPower));
 
         var vf1025 = profiles.Single(p => p.Name == "VF Sweet-Spot 1025mV");
         Assert.Equal((315, 3000, 1025, 0, true), (vf1025.CoreOffsetMhz, vf1025.MemOffsetMhz, vf1025.VfKneeVoltageMv, vf1025.ClockCeilingMhz, vf1025.UseMaxPower));
@@ -23,7 +26,7 @@ public class Phase1OcFeaturesTests
         Assert.Equal((315, 3000, 1085, 0, true), (vf1085.CoreOffsetMhz, vf1085.MemOffsetMhz, vf1085.VfKneeVoltageMv, vf1085.ClockCeilingMhz, vf1085.UseMaxPower));
 
         var vfTaper = profiles.Single(p => p.Name == "VF Taper Peak");
-        Assert.Equal((345, 3000, 1025, 270, true), (vfTaper.CoreOffsetMhz, vfTaper.MemOffsetMhz, vfTaper.VfKneeVoltageMv, vfTaper.VfTaperHighShiftMhz, vfTaper.UseMaxPower));
+        Assert.Equal((390, 3000, 975, 240, true), (vfTaper.CoreOffsetMhz, vfTaper.MemOffsetMhz, vfTaper.VfKneeVoltageMv, vfTaper.VfTaperHighShiftMhz, vfTaper.UseMaxPower));
 
         var uv = profiles.Single(p => p.Name == "Smart UV");
         Assert.Equal(250, uv.CoreOffsetMhz);
@@ -250,10 +253,11 @@ public class Phase1OcFeaturesTests
             svc.Save(legacy);
 
             var loaded = svc.Load();
-            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Silent 950mV" && p.VfKneeVoltageMv == 950 && p.CoreOffsetMhz == 375);
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Ultra-Eco 875mV" && p.VfKneeVoltageMv == 875 && p.CoreOffsetMhz == 900);
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Silent 900mV" && p.VfKneeVoltageMv == 900 && p.CoreOffsetMhz == 900);
             Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Sweet-Spot 1025mV" && p.VfKneeVoltageMv == 1025 && p.CoreOffsetMhz == 315);
             Assert.Contains(loaded.OcProfiles, p => p.Name == "VF High-Tier 1085mV" && p.VfKneeVoltageMv == 1085 && p.CoreOffsetMhz == 315);
-            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Taper Peak" && p.VfKneeVoltageMv == 1025 && p.CoreOffsetMhz == 345 && p.VfTaperHighShiftMhz == 270);
+            Assert.Contains(loaded.OcProfiles, p => p.Name == "VF Taper Peak" && p.VfKneeVoltageMv == 975 && p.CoreOffsetMhz == 390 && p.VfTaperHighShiftMhz == 240);
         }
         finally
         {
@@ -266,7 +270,8 @@ public class Phase1OcFeaturesTests
     {
         Assert.Equal("VF High-Tier 1085mV", OcAutomationController.GetNextLowerProfile("VF Taper Peak"));
         Assert.Equal("VF Sweet-Spot 1025mV", OcAutomationController.GetNextLowerProfile("VF High-Tier 1085mV"));
-        Assert.Equal("VF Silent 950mV", OcAutomationController.GetNextLowerProfile("VF Sweet-Spot 1025mV"));
-        Assert.Equal("Stock", OcAutomationController.GetNextLowerProfile("VF Silent 950mV"));
+        Assert.Equal("VF Silent 900mV", OcAutomationController.GetNextLowerProfile("VF Sweet-Spot 1025mV"));
+        Assert.Equal("VF Ultra-Eco 875mV", OcAutomationController.GetNextLowerProfile("VF Silent 900mV"));
+        Assert.Equal("Stock", OcAutomationController.GetNextLowerProfile("VF Ultra-Eco 875mV"));
     }
 }
