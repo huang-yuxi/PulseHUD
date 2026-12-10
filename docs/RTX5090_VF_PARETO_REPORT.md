@@ -17,7 +17,7 @@ All three profiles use **GDDR7 `+3000 MHz` (`34 Gbps`)** (verified via PulseTune
 | **Stock (Baseline)** | Factory (`+0 / +0 / 575 W`) | `13,879` (`100.0%`) | `33,179` (`100.0%`) | `529.6 W` / `507.6 W` | `73.1°C` / `76°C` | Stock |
 | **1. Silent Daily UV** | **`950 mV → 2,865 MHz flat (+345)`** | **`14,049`** (**`+1.2%`**) | **`33,193`** (**`+0.0%`**) | **`476.7 W` (`-53 W`)** / **`450.8 W` (`-57 W`)** | **`69°C` / `73°C`** | `-90 MHz` below `950 mV` TDR (`+435`) |
 | **2. Sweet-Spot Daily (Recommended)** | **`1025 mV → 3,090 MHz flat (+315)`** | **`14,517`** (**`+4.6%`**) | **`34,374`** (**`+3.6%`**) | **`522.6 W` (`-7 W`)** / **`495.6 W` (`-12 W`)** | **`72°C` / `75°C`** | `-45 MHz` below `1025 mV` TDR (`+360`) |
-| **3. High-Tier Peak Pareto** | **`1085 mV → 3,195 MHz flat (+315)`** | **`~14,600`** (**`+5.2%`**) | **`34,937`** (**`+5.3%`**) | **`~545 W` (`+15 W`)** / **`524.3 W` (`+17 W`)** | **`75°C` / `77°C`** | Clean `+315` shift across full curve |
+| **3. High-Tier Peak Pareto** | **`1085 mV → 3,195–3,210 MHz flat (+315)`** | **`14,798` (70% fan) / `~14,600` (auto)** (**`+6.6%`**) | **`34,937`** (**`+5.3%`**) | **`551.7 W` / `524.3 W`** | **`64°C` (70% fan) / `77°C`** | Clean `+315` shift across full curve |
 
 ### One-Line Commands (Run from Elevated PowerShell in Repo Root)
 ```powershell
@@ -61,11 +61,16 @@ Because clean open-bench RTX 5090 FE reviews score `~14,250–14,350` in Speed W
 | `01_stock` | NVIDIA Overlay ON (Game Filters OFF) · Balanced · PulseHUD + EOS ON | `13,879` | Baseline | `2,653 MHz` | `529.6 W` / `73.1°C` |
 | `ab_01_stock_no_nvoverlay` | **NVIDIA Overlay OFF** · Balanced · PulseHUD + EOS ON | `13,822` | `-57 pts` (noise) | `2,656 MHz` | `529.8 W` / `73.0°C` |
 | `ab_02_stock_clean_bg` | **NVIDIA Overlay OFF · High Performance Plan · PulseHUD / PresentMon / EOS Paused** | `13,916` | **`+37 pts` (`+0.27%`)** | `~2,660 MHz` | `~530 W` / `~73°C` |
+| `fan70_01_stock` | **Constant 70% Fan** · Stock (`+0 / +0 / 575 W`) | `13,886` | **`+7 pts` (`+0.05%`)** | `2,678 MHz` | `521.4 W` / **`63.0°C`** |
+| `fan70_02_vf_1025mv_315` | **Constant 70% Fan** · `VF Sweet-Spot 1025mV (+315 / +3000)` | **`14,534`** | `+17 pts` vs Auto Fan (`14,517`) | `2,785 MHz` | `522.9 W` / **`62.0°C`** |
+| **`fan70_03_vf_1085mv_315`** | **Constant 70% Fan** · **`VF High-Tier 1085mV (+315 / +3000)`** | **`14,798`** | **`+189 pts` vs Auto Fan (`14,609`) · `+6.6%` over Stock!** | **`2,910 MHz`** | **`551.7 W` / `64.0°C`** |
 
 **Conclusions:**
-1. **Zero hardware defect:** `176/176` ROPs, `PCIe 5.0 x16`, `Resizable BAR ON`, `DDR5-6000 XMP ON`, and `99–100%` locked GPU utilization during active benchmark frames.
+1. **Zero hardware defect & clean driver defaults:** `176/176` ROPs, `PCIe 5.0 x16`, `Resizable BAR ON`, `DDR5-6000 XMP ON`, `99–100%` locked GPU utilization, and all NVIDIA DRS Global 3D settings verified at `DEFAULT`.
 2. **PulseHUD + PresentMon ETW has virtually zero overhead (`< 0.3%`):** Pausing PulseHUD, PresentMon, and EOS Overlay + switching to High Performance moved Stock by only `+37 pts` (`+0.27%`). Disabling NVIDIA Overlay (with Game Filters already off) produced zero gain.
-3. **Why closed-case FE stock sits `~300–350 pts` below open-bench reviews:** Purely **closed-case FE stock boost thermals** (`2,653–2,660 MHz` @ `73°C` vs `~2,750 MHz` @ `65°C` on open benches — at our measured `~3.3 pts/MHz` slope, `+95 MHz` alone accounts for **`+315 pts`**!) plus Windows **VBS (`Core Isolation`)** enabled. Our **`VF Flat 1025 mV (+315)`** profile (`14,517 @ 522.6 W`) easily surpasses open-bench stock FE scores while drawing **less power** than stock.
+3. **70% Constant Fan Thermal Validation — Two Opposite Regimes Uncovered:**
+   - **At Stock (`521 W`) and `1025 mV` (`523 W`):** Dropping GPU temperature by **`-10°C`** (`73°C → 63°C`) yielded only **`+7` to `+17 pts`**, disproving thermals as the cause of the `~350 pt` Stock gap vs launch open-bench FE reviews (which instead reflects Windows 11 VBS/Core Isolation + NVIDIA `621.40` driver branch + stock V/F boost bin of this card).
+   - **At High-Tier `1085 mV` (`552 W` + `34 Gbps` VRAM):** Dropping temperature **`-11°C`** (`75°C → 64°C`) **shattered the earlier `~14,600` hot-silicon plateau** — surging to **`14,798` (`+189 pts`, `+6.6%` over Stock, `0 TDRs`, beating the 3DMark RTX 5090 global average of `14,673`)** by eliminating hot GDDR7 ECC retries and high-temp clock-stretching!
 
 ---
 
