@@ -264,6 +264,8 @@
                         <!-- Visual V/F Curve Preview -->
                         <controls:VfCurveControl x:Name="VfCurvePreview" Height="118" Margin="0,0,0,10"/>
 
+                        <!-- RTX 5090 / Blackwell Quick Presets (auto-hidden on non-50-series GPUs) -->
+                        <StackPanel x:Name="PanelRtx5090Presets">
                         <!-- 1-Click Verified Per-Point NvAPI V/F Curve Presets -->
                         <TextBlock Text="Verified Per-Point NvAPI V/F Curves (RTX 5090 Pareto · 34 Gbps VRAM · 0 TDRs)" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,6"/>
                         <UniformGrid Columns="3" Margin="0,0,0,10">
@@ -296,6 +298,35 @@
                                 <Button Content="34 Gbps (+3000)" Padding="6,4" Background="#0F3A4A" BorderBrush="#38BDF8" ToolTip="Applies 34 Gbps (+6000 NVML) — verify with Alt+Shift+B A/B Benchmark" Click="BtnVram34_Click"/>
                             </UniformGrid>
                         </Grid>
+                        </StackPanel>
+
+                        <!-- GTX 10-Series / Pascal Quick Presets (auto-shown on Pascal GPUs) -->
+                        <StackPanel x:Name="PanelPascalPresets" Visibility="Collapsed">
+                        <TextBlock Text="Verified Per-Point NvAPI V/F Curves (GTX 1080 Ti Pascal · 20-Loop Stress &amp; Game Certified)" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,6"/>
+                        <UniformGrid Columns="4" Margin="0,0,0,8">
+                            <Button Content="Ultra-Eco 850mV&#x0a;1784MHz · -61W" Margin="0,0,5,0" Background="#0F3D3E" BorderBrush="#34D399" ToolTip="850mV Flat (+165 MHz -> 1784 MHz) · +800 NVML VRAM · 11.7 pts/W · 62°C @ 26% fan" Click="BtnPascalEco850_Click"/>
+                            <Button Content="Silent 900mV&#x0a;1835MHz · -31W" Margin="0,0,5,0" Background="#0F3D3E" BorderBrush="#34D399" ToolTip="900mV Flat (+114 MHz -> 1835 MHz) · 99.7% Stock FPS in Onimusha at -31W &amp; 23% fan" Click="BtnPascalSilent900_Click"/>
+                            <Button Content="Sweet-Spot 950mV ★&#x0a;1885MHz · 99.6%" Margin="0,0,5,0" Background="#134E4A" BorderBrush="#2DD4BF" ToolTip="Recommended Daily: 950mV Flat (+89 MHz -> 1885 MHz) · 20/20 Loop Stress 99.6% PASS · Beats Stock at -20W" Click="BtnPascalSweet950_Click"/>
+                            <Button Content="Peak 1025mV ★&#x0a;1949MHz · 98.9%" Background="#3B1D5E" BorderBrush="#A78BFA" ToolTip="Peak Performance: 1025mV Flat (+63 MHz -> 1949 MHz) · 20/20 Loop Stress 98.9% PASS · +5.4% Onimusha (Good)" Click="BtnPascalPeak1025_Click"/>
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                            <Button Content="Stock (250W · +0 / +0)" Margin="0,0,5,0" Background="#1E293B" BorderBrush="#475569" Click="BtnQuickStock_Click"/>
+                            <Button Content="Pascal Max Power (300W · Stock Clocks)" Background="#0F3A4A" BorderBrush="#38BDF8" Click="BtnPascalMaxPower_Click"/>
+                        </UniformGrid>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="GDDR5X Strap-Safe VRAM:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                            <UniformGrid Grid.Column="1" Columns="4">
+                                <Button Content="Stock (+0)" Margin="0,0,5,0" Padding="6,4" Click="BtnPascalVram0_Click"/>
+                                <Button Content="+400 NVML" Margin="0,0,5,0" Padding="6,4" ToolTip="+400 NVML (+200 Afterburner · 5,700 MHz)" Click="BtnPascalVram400_Click"/>
+                                <Button Content="+800 Daily ★" Margin="0,0,5,0" Padding="6,4" Background="#134E4A" BorderBrush="#2DD4BF" ToolTip="+800 NVML (+400 Afterburner · 5,899 MHz) — 20-Loop Stress Certified" Click="BtnPascalVram800_Click"/>
+                                <Button Content="+1200 Bench" Padding="6,4" Background="#0F3A4A" BorderBrush="#38BDF8" ToolTip="+1200 NVML (+600 Afterburner · 6,106 MHz) — Short-run benchmark max" Click="BtnPascalVram1200_Click"/>
+                            </UniformGrid>
+                        </Grid>
+                        </StackPanel>
 
                         <!-- Profile Dropdown for Customizing -->
                         <Grid Margin="0,0,0,10">
@@ -328,7 +359,7 @@
 
                         <!-- Memory Clock Offset -->
                         <Grid Margin="0,0,0,2">
-                            <TextBlock Text="VRAM Clock Offset (MSI Afterburner MHz)" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="LblMemOffsetTitle" Text="VRAM Clock Offset" FontWeight="SemiBold"/>
                             <TextBlock x:Name="LblMemOffset" Text="+0 MHz" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" Foreground="#38BDF8" FontWeight="Bold"/>
                         </Grid>
                         <Slider x:Name="SliderMemOffset" Minimum="-1000" Maximum="3000" TickFrequency="50" IsSnapToTickEnabled="True" ValueChanged="OcSlider_ValueChanged" Margin="0,0,0,8"/>
@@ -357,7 +388,7 @@
 
                         <Separator Background="#273348" Margin="0,2,0,10"/>
 
-                        <!-- In-Game A/B Benchmark (GDDR7 ECC & Efficiency Tester) -->
+                        <!-- In-Game A/B Benchmark (VRAM ECC/EDC & Efficiency Tester) -->
                         <Border Background="#151D2B" BorderBrush="#273348" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,6">
@@ -368,9 +399,9 @@
                                         <Button Content="Clear" Padding="8,3" Click="BtnBenchClear_Click"/>
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock x:Name="LblBenchRunA" Text="Run A: Not captured (press Alt+Shift+B in-game on 32 Gbps)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8"/>
-                                <TextBlock x:Name="LblBenchRunB" Text="Run B: Not captured (switch to 34 Gbps or Smart UV, press Alt+Shift+B)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
-                                <TextBlock x:Name="LblBenchVerdict" Text="Tip: Detects silent GDDR7 ECC regression if 34 Gbps drops FPS vs 32 Gbps." FontSize="11" Foreground="#34D399" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LblBenchRunA" Text="Run A: Not captured (press Alt+Shift+B in-game on baseline profile)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8"/>
+                                <TextBlock x:Name="LblBenchRunB" Text="Run B: Not captured (switch OC/UV profile, press Alt+Shift+B)" FontFamily="Cascadia Mono, Consolas" FontSize="10.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="LblBenchVerdict" Text="Tip: Detects silent VRAM ECC/EDC regression if higher memory clocks drop FPS." FontSize="11" Foreground="#34D399" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
 

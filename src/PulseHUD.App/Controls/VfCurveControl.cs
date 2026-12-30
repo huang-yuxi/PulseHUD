@@ -18,9 +18,10 @@ public sealed class VfCurveControl : FrameworkElement
     private int _clockCeilingMhz;
     private int _liveClockMhz;
     private string _liveThrottle = "None";
+    private bool _isPascal;
 
     // Representative RTX 5090 Blackwell baseline V/F points (mV -> MHz)
-    private static readonly (double Mv, double Mhz)[] StockCurve =
+    private static readonly (double Mv, double Mhz)[] StockCurveRtx5090 =
     {
         (725, 1800),
         (775, 2040),
@@ -31,6 +32,22 @@ public sealed class VfCurveControl : FrameworkElement
         (1025, 2970),
         (1075, 3090)
     };
+
+    // Representative GTX 1080 Ti Pascal baseline V/F points (mV -> MHz)
+    private static readonly (double Mv, double Mhz)[] StockCurvePascal =
+    {
+        (731, 1354),
+        (775, 1455),
+        (850, 1620),
+        (900, 1700),
+        (950, 1797),
+        (1000, 1860),
+        (1050, 1924),
+        (1094, 1962),
+        (1131, 1987)
+    };
+
+    private (double Mv, double Mhz)[] StockCurve => _isPascal ? StockCurvePascal : StockCurveRtx5090;
 
     private readonly MediaBrush _bgBrush;
     private readonly MediaPen _gridPen;
@@ -66,12 +83,13 @@ public sealed class VfCurveControl : FrameworkElement
         _typeface = new Typeface(new System.Windows.Media.FontFamily("Cascadia Mono, Consolas, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     }
 
-    public void UpdateCurve(int coreOffsetMhz, int clockCeilingMhz, int liveClockMhz = 0, string liveThrottle = "None")
+    public void UpdateCurve(int coreOffsetMhz, int clockCeilingMhz, int liveClockMhz = 0, string liveThrottle = "None", bool isPascal = false)
     {
         _coreOffsetMhz = coreOffsetMhz;
         _clockCeilingMhz = clockCeilingMhz;
         _liveClockMhz = liveClockMhz;
         _liveThrottle = liveThrottle;
+        _isPascal = isPascal;
         InvalidateVisual();
     }
 
@@ -89,8 +107,9 @@ public sealed class VfCurveControl : FrameworkElement
         double plotH = h - padT - padB;
         if (plotW <= 10 || plotH <= 10) return;
 
-        const double minMv = 700, maxMv = 1100;
-        const double minMhz = 1600, maxMhz = 3400;
+        double minMv = 700, maxMv = _isPascal ? 1150 : 1100;
+        double minMhz = _isPascal ? 1200 : 1600;
+        double maxMhz = _isPascal ? 2200 : 3400;
 
         double MapX(double mv) => padL + Math.Clamp((mv - minMv) / (maxMv - minMv), 0, 1) * plotW;
         double MapY(double mhz) => padT + (1.0 - Math.Clamp((mhz - minMhz) / (maxMhz - minMhz), 0, 1)) * plotH;
@@ -98,7 +117,8 @@ public sealed class VfCurveControl : FrameworkElement
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         // Horizontal frequency grid lines
-        foreach (double mhz in new[] { 2000, 2500, 3000 })
+        double[] freqTicks = _isPascal ? new[] { 1400.0, 1700.0, 2000.0 } : new[] { 2000.0, 2500.0, 3000.0 };
+        foreach (double mhz in freqTicks)
         {
             double y = MapY(mhz);
             dc.DrawLine(_gridPen, new MediaPoint(padL, y), new MediaPoint(padL + plotW, y));

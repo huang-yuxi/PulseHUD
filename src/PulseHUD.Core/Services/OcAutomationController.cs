@@ -11,6 +11,7 @@ public sealed class OcAutomationController
 {
     private static readonly string[] StepdownLadder = { "Level 3", "Level 2", "Level 1", "Smart UV", "Stock" };
     private static readonly string[] VfStepdownLadder = { "VF Taper Peak", "VF High-Tier 1085mV", "VF Sweet-Spot 1025mV", "VF Silent 900mV", "VF Ultra-Eco 875mV", "Stock" };
+    private static readonly string[] PascalVfStepdownLadder = { "Pascal VF Peak 1025mV", "Pascal VF Sweet-Spot 950mV", "Pascal VF Silent 900mV", "Pascal VF Ultra-Eco 850mV", "Stock" };
 
     private DateTimeOffset? _pendingGameSince;
     private string? _pendingTargetProfile;
@@ -146,6 +147,13 @@ public sealed class OcAutomationController
             if (VfStepdownLadder[i].Equals(current, StringComparison.OrdinalIgnoreCase))
             {
                 return VfStepdownLadder[i + 1];
+            }
+        }
+        for (int i = 0; i < PascalVfStepdownLadder.Length - 1; i++)
+        {
+            if (PascalVfStepdownLadder[i].Equals(current, StringComparison.OrdinalIgnoreCase))
+            {
+                return PascalVfStepdownLadder[i + 1];
             }
         }
         for (int i = 0; i < StepdownLadder.Length - 1; i++)

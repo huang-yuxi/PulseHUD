@@ -27,13 +27,18 @@ public sealed class ConfigService
         }
     }
 
-    public OverlayConfig Load()
+    public OverlayConfig Load(string? gpuName = null)
     {
+        bool isRtx50OrDefault = string.IsNullOrWhiteSpace(gpuName) || Services.NvmlOverclockService.IsRtx50SeriesGpu(gpuName);
         try
         {
             if (!File.Exists(ConfigPath))
             {
-                var defaults = new OverlayConfig();
+                var defaults = new OverlayConfig
+                {
+                    OcProfiles = OverlayConfig.CreateDefaultOcProfilesForGpu(gpuName),
+                    DefaultGameOcProfile = isRtx50OrDefault ? "Level 1" : "Stock"
+                };
                 Save(defaults);
                 return defaults;
             }
@@ -42,8 +47,34 @@ public sealed class ConfigService
             var cfg = JsonSerializer.Deserialize<OverlayConfig>(json, JsonOptions);
             if (cfg == null) return new OverlayConfig();
 
-            // Migrate legacy placeholder OC profiles and ensure Smart UV + verified Per-Point V/F presets exist
-            if (cfg.OcProfiles == null || cfg.OcProfiles.Count == 0 ||
+            if (!isRtx50OrDefault)
+            {
+                bool isPascal = Services.NvmlOverclockService.IsPascalGpu(gpuName);
+                if (cfg.OcProfiles == null || cfg.OcProfiles.Count == 0)
+                {
+                    cfg.OcProfiles = OverlayConfig.CreateDefaultOcProfilesForGpu(gpuName);
+                    cfg.ActiveOcProfileName = "Stock";
+                    cfg.DefaultGameOcProfile = isPascal ? "Pascal VF Sweet-Spot 950mV" : "Stock";
+                    Save(cfg);
+                }
+                else if (isPascal && !cfg.OcProfiles.Any(p => p.Name.Equals("Pascal VF Sweet-Spot 950mV", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // Migrate early placeholder Pascal profiles to 20-loop-verified GTX 1080 Ti V/F presets
+                    var pascalDefaults = OverlayConfig.CreateDefaultOcProfilesForGpu(gpuName);
+                    int insertAt = cfg.OcProfiles.FindIndex(p => p.Name.Equals("Stock", StringComparison.OrdinalIgnoreCase));
+                    insertAt = insertAt >= 0 ? insertAt + 1 : 0;
+                    foreach (var defProf in pascalDefaults.Where(p => p.Name.StartsWith("Pascal VF ", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        if (!cfg.OcProfiles.Any(p => p.Name.Equals(defProf.Name, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            cfg.OcProfiles.Insert(Math.Min(insertAt, cfg.OcProfiles.Count), defProf);
+                            insertAt++;
+                        }
+                    }
+                    Save(cfg);
+                }
+            }
+            else if (cfg.OcProfiles == null || cfg.OcProfiles.Count == 0 ||
                 !cfg.OcProfiles.Any(p => p.Name.Equals("Level 1", StringComparison.OrdinalIgnoreCase)))
             {
                 cfg.OcProfiles = OverlayConfig.CreateDefaultOcProfiles();

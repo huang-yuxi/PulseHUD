@@ -199,6 +199,21 @@ public partial class SettingsWindow : Window
             _ocState = _ocService?.QueryState() ?? GpuTuningState.Unavailable;
             LblOcStatus.Text = _ocState.StatusMessage;
 
+            bool isRtx50 = string.IsNullOrWhiteSpace(_ocState.GpuName) || NvmlOverclockService.IsRtx50SeriesGpu(_ocState.GpuName);
+            bool isPascal = NvmlOverclockService.IsPascalGpu(_ocState.GpuName);
+            PanelRtx5090Presets.Visibility = isRtx50 ? Visibility.Visible : Visibility.Collapsed;
+            PanelPascalPresets.Visibility = isPascal ? Visibility.Visible : Visibility.Collapsed;
+            LblMemOffsetTitle.Text = _ocState.MemNvmlMultiplier == 2
+                ? "VRAM Clock Offset (Afterburner MHz · 2x NVML)"
+                : "VRAM Clock Offset (NVML MHz · 2x Afterburner on GDDR5X)";
+            if (isPascal)
+            {
+                SliderClockCeiling.Minimum = 1400;
+                SliderClockCeiling.Maximum = 2200;
+                ChkClockCeiling.IsEnabled = false;
+                ChkClockCeiling.Content = "Flat-Top Clock Ceiling (Volta+ only — use NvAPI V/F on Pascal)";
+            }
+
             SliderCoreOffset.Minimum = _ocState.CoreMinMhz;
             SliderCoreOffset.Maximum = _ocState.CoreMaxMhz;
             SliderMemOffset.Minimum = _ocState.MemMinMhz;
@@ -260,7 +275,9 @@ public partial class SettingsWindow : Window
         LblClockCeiling.Text = useCap ? $"Cap {capMhz} MHz (Idle 210 MHz)" : "Uncapped";
         LblMemOffset.Text = _ocState.MemNvmlMultiplier == 2
             ? $"{abMem:+#;-#;0} MHz ({28.0 + gbpsDelta:F1} Gbps · NVML {nvmlMem:+#;-#;0})"
-            : $"{abMem:+#;-#;0} MHz";
+            : (NvmlOverclockService.IsPascalGpu(_ocState.GpuName)
+                ? $"{abMem:+#;-#;0} MHz NVML ({abMem / 2:+#;-#;0} MHz AB)"
+                : $"{abMem:+#;-#;0} MHz");
         SliderPowerLimit.IsEnabled = !useMaxPower && _ocState.PowerLimitSupported;
         LblPowerLimit.Text = useMaxPower
             ? $"MAX ({(pwrW > 0 ? $"{pwrW}W" : "Max Budget")})"
@@ -280,18 +297,33 @@ public partial class SettingsWindow : Window
             }
             else if (selProf != null && selProf.VfKneeVoltageMv > 0)
             {
-                // Approximate RTX 5090 flat-top ceiling for visual preview
-                int approxBase = selProf.VfKneeVoltageMv switch
-                {
-                    <= 950 => 2520,
-                    <= 1025 => 2775,
-                    _ => 2880
-                };
+                bool isPascalGpu = NvmlOverclockService.IsPascalGpu(_ocState.GpuName);
+                int approxBase = isPascalGpu
+                    ? selProf.VfKneeVoltageMv switch
+                    {
+                        <= 825 => 1570,
+                        <= 850 => 1620,
+                        <= 875 => 1658,
+                        <= 900 => 1721,
+                        <= 925 => 1759,
+                        <= 950 => 1797,
+                        <= 975 => 1823,
+                        <= 1000 => 1860,
+                        _ => 1886
+                    }
+                    : selProf.VfKneeVoltageMv switch
+                    {
+                        <= 875 => 1582,
+                        <= 900 => 1920,
+                        <= 950 => 2520,
+                        <= 1025 => 2775,
+                        _ => 2880
+                    };
                 previewCapMhz = approxBase + core;
                 LblClockCeiling.Text = $"NvAPI Per-Point V/F Flat @ {selProf.VfKneeVoltageMv} mV (~{previewCapMhz} MHz)";
             }
         }
-        VfCurvePreview.UpdateCurve(core, previewCapMhz, snap.Gpu.GraphicsClockMhz, snap.Gpu.ThrottleReason);
+        VfCurvePreview.UpdateCurve(core, previewCapMhz, snap.Gpu.GraphicsClockMhz, snap.Gpu.ThrottleReason, NvmlOverclockService.IsPascalGpu(_ocState.GpuName));
     }
 
     private GpuOcProfile BuildProfileFromOcSliders(string name)
@@ -370,23 +402,28 @@ public partial class SettingsWindow : Window
         _applyAndSave(_draft.Clone());
     }
 
-    private void SetQuickVramOffset(int abMhz)
+    private void SetQuickVramOffset(int memMhz)
     {
-        SliderMemOffset.Value = Math.Clamp(abMhz, SliderMemOffset.Minimum, SliderMemOffset.Maximum);
+        SliderMemOffset.Value = Math.Clamp(memMhz, SliderMemOffset.Minimum, SliderMemOffset.Maximum);
         UpdateOcLabels();
 
         string activeName = ComboOcProfile.SelectedItem as string ?? _draft.ActiveOcProfileName;
         var profile = BuildProfileFromOcSliders(activeName);
+        string vramDesc = _ocState.MemNvmlMultiplier == 2
+            ? $"{28.0 + (memMhz * 2) / 1000.0:F0} Gbps (+{memMhz} MHz)"
+            : (NvmlOverclockService.IsPascalGpu(_ocState.GpuName)
+                ? $"+{memMhz} MHz NVML (+{memMhz / 2} MHz AB)"
+                : $"+{memMhz} MHz");
         if (_ocService != null)
         {
             var res = _ocService.ApplyProfile(profile);
             LblOcStatus.Text = res.Success
-                ? $"VRAM set to {28.0 + (abMhz * 2) / 1000.0:F0} Gbps (+{abMhz} MHz): {res.Message}"
+                ? $"VRAM set to {vramDesc}: {res.Message}"
                 : $"VRAM Warning: {res.Message}";
         }
         else
         {
-            LblOcStatus.Text = $"VRAM slider set to +{abMhz} MHz ({28.0 + (abMhz * 2) / 1000.0:F0} Gbps).";
+            LblOcStatus.Text = $"VRAM slider set to {vramDesc}.";
         }
     }
 
@@ -404,6 +441,16 @@ public partial class SettingsWindow : Window
     private void BtnVram33_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(2500);
     private void BtnVram34_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(3000);
 
+    private void BtnPascalEco850_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Pascal VF Ultra-Eco 850mV");
+    private void BtnPascalSilent900_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Pascal VF Silent 900mV");
+    private void BtnPascalSweet950_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Pascal VF Sweet-Spot 950mV");
+    private void BtnPascalPeak1025_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Pascal VF Peak 1025mV");
+    private void BtnPascalMaxPower_Click(object sender, RoutedEventArgs e) => ApplyQuickLevel("Pascal Max Power");
+    private void BtnPascalVram0_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(0);
+    private void BtnPascalVram400_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(400);
+    private void BtnPascalVram800_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(800);
+    private void BtnPascalVram1200_Click(object sender, RoutedEventArgs e) => SetQuickVramOffset(1200);
+
     private void OnBenchUpdated(string _)
     {
         Dispatcher.BeginInvoke(RefreshBenchmarkLabels);
@@ -418,11 +465,11 @@ public partial class SettingsWindow : Window
 
         LblBenchRunA.Text = a != null
             ? $"Run A ({a.ProfileName} · +{a.MemOffsetMhz} VRAM): {a.AvgFps:F1} FPS (1% {a.AvgOnePercentLowFps:F1}) · {a.AvgGpuClockMhz:F0}MHz · {a.AvgGpuPowerWatts:F0}W · {a.AvgGpuTempC:F0}°C"
-            : "Run A: Not captured (press Alt+Shift+B in-game on 32 Gbps)";
+            : "Run A: Not captured (press Alt+Shift+B in-game on baseline profile)";
 
         LblBenchRunB.Text = b != null
             ? $"Run B ({b.ProfileName} · +{b.MemOffsetMhz} VRAM): {b.AvgFps:F1} FPS (1% {b.AvgOnePercentLowFps:F1}) · {b.AvgGpuClockMhz:F0}MHz · {b.AvgGpuPowerWatts:F0}W · {b.AvgGpuTempC:F0}°C"
-            : "Run B: Not captured (switch to 34 Gbps or Smart UV, press Alt+Shift+B)";
+            : "Run B: Not captured (switch OC/UV profile, press Alt+Shift+B)";
 
         if (cmp != null)
         {
@@ -434,7 +481,7 @@ public partial class SettingsWindow : Window
         }
         else
         {
-            LblBenchVerdict.Text = "Tip: Detects silent GDDR7 ECC regression if 34 Gbps drops FPS vs 32 Gbps.";
+            LblBenchVerdict.Text = "Tip: Detects silent VRAM ECC/EDC regression if higher memory clocks drop FPS.";
         }
     }
 

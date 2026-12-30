@@ -27,6 +27,7 @@ public sealed class NvApiVfCurveService
 {
     private const uint IdInitialize = 0x0150E828;
     private const uint IdEnumPhysicalGpus = 0xE5AC921F;
+    private const uint IdGetFullName = 0xCEEE8E9F;
     private const uint IdGetClockBoostMask = 0x507B4B59;
     private const uint IdVfPointsGetStatus = 0x21537AD4;
     private const uint IdVfPointsGetControl = 0x23F1B133;
@@ -40,10 +41,21 @@ public sealed class NvApiVfCurveService
     private bool _initAttempted;
     private bool _available;
     private IntPtr _gpuHandle;
+    private int _clockScale = 1;
+    private string _gpuName = string.Empty;
     private CallBufDelegate? _fnStatus;
     private CallBufDelegate? _fnGetCtrl;
     private CallBufDelegate? _fnSetCtrl;
     private CallBufDelegate? _fnMask;
+
+    public int ClockScale
+    {
+        get
+        {
+            EnsureInitialized();
+            return _clockScale;
+        }
+    }
 
     public bool IsAvailable
     {
@@ -90,6 +102,28 @@ public sealed class NvApiVfCurveService
                 _fnGetCtrl = Marshal.GetDelegateForFunctionPointer<CallBufDelegate>(pGetC);
                 _fnSetCtrl = Marshal.GetDelegateForFunctionPointer<CallBufDelegate>(pSetC);
                 _fnMask = pMask != IntPtr.Zero ? Marshal.GetDelegateForFunctionPointer<CallBufDelegate>(pMask) : null;
+
+                // Detect Pascal (GTX 10-series / TITAN X Pascal / TITAN Xp) which reports GPC2CLK (2x actual GPU clock)
+                IntPtr pName = nvapi_QueryInterface(IdGetFullName);
+                if (pName != IntPtr.Zero)
+                {
+                    try
+                    {
+                        var getName = Marshal.GetDelegateForFunctionPointer<GetFullNameDelegate>(pName);
+                        var nameBuf = new byte[64];
+                        if (getName(_gpuHandle, nameBuf) == 0)
+                        {
+                            int z = Array.IndexOf(nameBuf, (byte)0);
+                            _gpuName = System.Text.Encoding.ASCII.GetString(nameBuf, 0, z >= 0 ? z : nameBuf.Length).Trim();
+                            if (NvmlOverclockService.IsPascalGpu(_gpuName))
+                            {
+                                _clockScale = 2;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
                 _available = true;
             }
             catch
@@ -103,14 +137,19 @@ public sealed class NvApiVfCurveService
     /// <summary>
     /// Pure, hardware-independent computation of a flat-top V/F curve plan:
     /// all points with voltage &lt;= knee get +lowShiftMhz, and all points above the knee are flattened
-    /// to snap15(baseFreq(knee) + lowShiftMhz), safely clamped to [-1000, +500] MHz.
+    /// to snap(baseFreq(knee) + lowShiftMhz, binStepMhz), safely clamped to [-1000, +1000] MHz.
     /// </summary>
-    public static VfFlatTopPlan ComputeFlatTopPlan(IReadOnlyList<VfPointSample> monotonicCorePoints, int targetVoltageMv, int lowShiftMhz)
+    public static VfFlatTopPlan ComputeFlatTopPlan(
+        IReadOnlyList<VfPointSample> monotonicCorePoints,
+        int targetVoltageMv,
+        int lowShiftMhz,
+        double binStepMhz = 15.0)
     {
         if (monotonicCorePoints == null || monotonicCorePoints.Count == 0)
             throw new ArgumentException("At least one monotonic core V/F point is required.", nameof(monotonicCorePoints));
 
         int clampedShift = Math.Clamp(lowShiftMhz, -500, 1000);
+        double step = binStepMhz > 0 ? binStepMhz : 15.0;
         int kneePos = 0;
         double bestDiff = double.MaxValue;
         for (int i = 0; i < monotonicCorePoints.Count; i++)
@@ -124,7 +163,7 @@ public sealed class NvApiVfCurveService
         }
 
         var knee = monotonicCorePoints[kneePos];
-        int flatTargetMhz = (int)(Math.Round((knee.BaseFreqMhz + clampedShift) / 15.0) * 15.0);
+        int flatTargetMhz = (int)Math.Round(Math.Round((knee.BaseFreqMhz + clampedShift) / step) * step);
 
         var deltas = new int[monotonicCorePoints.Count];
         for (int i = 0; i < monotonicCorePoints.Count; i++)
@@ -150,13 +189,19 @@ public sealed class NvApiVfCurveService
     /// all points with voltage &lt;= taperStartMv get +lowShiftMhz, and points above taperStartMv
     /// taper linearly down to +highShiftMhz at the highest voltage point (snapped to 15 MHz bins).
     /// </summary>
-    public static VfFlatTopPlan ComputeTaperPlan(IReadOnlyList<VfPointSample> monotonicCorePoints, int taperStartMv, int lowShiftMhz, int highShiftMhz)
+    public static VfFlatTopPlan ComputeTaperPlan(
+        IReadOnlyList<VfPointSample> monotonicCorePoints,
+        int taperStartMv,
+        int lowShiftMhz,
+        int highShiftMhz,
+        double binStepMhz = 15.0)
     {
         if (monotonicCorePoints == null || monotonicCorePoints.Count == 0)
             throw new ArgumentException("At least one monotonic core V/F point is required.", nameof(monotonicCorePoints));
 
         int clampedLow = Math.Clamp(lowShiftMhz, -500, 1000);
         int clampedHigh = Math.Clamp(highShiftMhz, -500, 1000);
+        double step = binStepMhz > 0 ? binStepMhz : 15.0;
         double maxV = monotonicCorePoints[^1].VoltageMv;
         double spanV = Math.Max(1.0, maxV - taperStartMv);
 
@@ -186,7 +231,7 @@ public sealed class NvApiVfCurveService
             {
                 double frac = Math.Clamp((pt.VoltageMv - taperStartMv) / spanV, 0.0, 1.0);
                 double raw = clampedLow + (clampedHigh - clampedLow) * frac;
-                desired = Math.Round(raw / 15.0) * 15.0;
+                desired = Math.Round(raw / step) * step;
             }
             desired = Math.Clamp(desired, -1000.0, 1000.0);
             deltas[i] = (int)Math.Round(desired);
@@ -207,8 +252,9 @@ public sealed class NvApiVfCurveService
     /// Extracts strictly monotonic GPU core V/F points from raw status/control arrays,
     /// stopping immediately before any non-monotonic auxiliary domain point (e.g. pt[127] on Blackwell).
     /// </summary>
-    public static List<VfPointSample> ExtractMonotonicCorePoints(uint[] freqKhz, uint[] voltUv, int[] deltaKhz)
+    public static List<VfPointSample> ExtractMonotonicCorePoints(uint[] freqKhz, uint[] voltUv, int[] deltaKhz, int freqDivisor = 1)
     {
+        int div = Math.Max(1, freqDivisor);
         int len = Math.Min(freqKhz.Length, Math.Min(voltUv.Length, deltaKhz.Length));
         var list = new List<VfPointSample>(len);
         uint prevVolt = 0;
@@ -220,17 +266,45 @@ public sealed class NvApiVfCurveService
             if (idx > 0 && v < prevVolt)
                 break;
 
-            if (v >= 400_000 && v <= 1_300_000 && f >= 100_000 && f <= 4_500_000)
+            if (v >= 400_000 && v <= 1_300_000 && f >= 100_000 && f <= 5_000_000)
             {
                 prevVolt = v;
-                double fMhz = f / 1000.0;
+                double fMhz = (f / 1000.0) / div;
                 double vMv = v / 1000.0;
-                double dMhz = deltaKhz[idx] / 1000.0;
+                double dMhz = (deltaKhz[idx] / 1000.0) / div;
                 list.Add(new VfPointSample(idx, vMv, fMhz - dMhz, fMhz, dMhz));
             }
         }
 
         return list;
+    }
+
+    public bool TryReadCurrentCurve(out List<VfPointSample> points)
+    {
+        points = new List<VfPointSample>();
+        EnsureInitialized();
+        if (!_available || _fnStatus == null || _fnGetCtrl == null) return false;
+
+        lock (_gate)
+        {
+            IntPtr pStat = Marshal.AllocHGlobal(StatusStructSize);
+            IntPtr pCtrl = Marshal.AllocHGlobal(ControlStructSize);
+            try
+            {
+                var probeMask = ProbeMask();
+                return ReadStatusAndControl(pStat, pCtrl, probeMask, out points);
+            }
+            catch
+            {
+                points = new List<VfPointSample>();
+                return false;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(pStat);
+                Marshal.FreeHGlobal(pCtrl);
+            }
+        }
     }
 
     public VfApplyResult ApplyFlatTopCurve(int targetVoltageMv, int lowShiftMhz)
@@ -355,16 +429,21 @@ public sealed class NvApiVfCurveService
             }
             else
             {
+                double binStep = _clockScale == 2 ? 12.667 : 15.0;
                 var plan = taperHighShiftMhz > 0
-                    ? ComputeTaperPlan(points, targetVoltageMv, lowShiftMhz, taperHighShiftMhz)
-                    : ComputeFlatTopPlan(points, targetVoltageMv, lowShiftMhz);
+                    ? ComputeTaperPlan(points, targetVoltageMv, lowShiftMhz, taperHighShiftMhz, binStep)
+                    : ComputeFlatTopPlan(points, targetVoltageMv, lowShiftMhz, binStep);
                 appliedKneeMv = (int)Math.Round(plan.KneeVoltageMv);
                 appliedFlatMhz = plan.FlatTargetMhz;
 
                 for (int i = 0; i < points.Count; i++)
                 {
                     int idx = points[i].Index;
-                    int deltaKhz = plan.PerPointDeltaMhz[i] * 1000;
+                    int deltaKhz = plan.PerPointDeltaMhz[i] * 1000 * _clockScale;
+                    if (_clockScale == 2 && deltaKhz > 0)
+                    {
+                        deltaKhz += 2000; // Counter Pascal GPC2CLK driver floor-to-bin rounding
+                    }
                     Marshal.WriteInt32(pCtrl, 0x44 + idx * 0x24 + 0x14, deltaKhz);
                 }
             }
@@ -418,7 +497,7 @@ public sealed class NvApiVfCurveService
             deltas[idx] = Marshal.ReadInt32(pCtrl, cOff + 0x14);
         }
 
-        points = ExtractMonotonicCorePoints(freqs, volts, deltas);
+        points = ExtractMonotonicCorePoints(freqs, volts, deltas, _clockScale);
         return points.Count > 0;
     }
 
@@ -427,7 +506,7 @@ public sealed class NvApiVfCurveService
         var mask = new byte[16];
         if (_fnMask != null)
         {
-            int[] sizes = { 0x1048, 0x1034, 0x0848, 0x0828, 0x0C28, 0x0428 };
+            int[] sizes = { 0x182C, 0x1048, 0x1034, 0x0848, 0x0828, 0x0C28, 0x0428 };
             IntPtr mem = Marshal.AllocHGlobal(0x2000);
             try
             {
@@ -470,4 +549,7 @@ public sealed class NvApiVfCurveService
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CallBufDelegate(IntPtr gpu, IntPtr buf);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GetFullNameDelegate(IntPtr gpu, [Out] byte[] name);
 }

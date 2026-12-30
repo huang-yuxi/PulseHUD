@@ -24,7 +24,8 @@ public sealed record GpuTuningState(
     int NumFans,
     string StatusMessage,
     int ActiveVfKneeVoltageMv = 0,
-    int ActiveVfFlatTargetMhz = 0
+    int ActiveVfFlatTargetMhz = 0,
+    string GpuName = ""
 )
 {
     public int PowerLimitPct => PowerDefaultWatts > 0
@@ -63,15 +64,30 @@ public sealed class NvmlOverclockService : IDisposable
     private bool _initialized;
     private IntPtr _device;
     private bool _disposed;
+    private string _gpuName = string.Empty;
     private int _activeClockCeilingMhz;
     private int _activeVfKneeVoltageMv;
     private int _activeVfFlatTargetMhz;
     private readonly NvApiVfCurveService _vfCurveService = new();
 
     public bool IsAvailable => _initialized && _device != IntPtr.Zero;
+    public string GpuName => _gpuName;
+    public bool IsRtx50Series => IsRtx50SeriesGpu(_gpuName);
+    public bool IsPascal => IsPascalGpu(_gpuName);
     public int ActiveClockCeilingMhz => _activeClockCeilingMhz;
     public int ActiveVfKneeVoltageMv => _activeVfKneeVoltageMv;
     public int ActiveVfFlatTargetMhz => _activeVfFlatTargetMhz;
+
+    public static bool IsRtx50SeriesGpu(string? gpuName) =>
+        !string.IsNullOrWhiteSpace(gpuName) &&
+        gpuName.Contains("RTX 50", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsPascalGpu(string? gpuName) =>
+        !string.IsNullOrWhiteSpace(gpuName) &&
+        (gpuName.Contains("GTX 10", StringComparison.OrdinalIgnoreCase) ||
+         gpuName.Contains("GT 10", StringComparison.OrdinalIgnoreCase) ||
+         gpuName.Contains("TITAN X (Pascal)", StringComparison.OrdinalIgnoreCase) ||
+         gpuName.Contains("TITAN Xp", StringComparison.OrdinalIgnoreCase));
 
     public NvmlOverclockService()
     {
@@ -85,6 +101,15 @@ public sealed class NvmlOverclockService : IDisposable
                     _device = IntPtr.Zero;
                     nvmlShutdown();
                     _initialized = false;
+                }
+                else
+                {
+                    var nameBuf = new byte[96];
+                    if (nvmlDeviceGetName(_device, nameBuf, (uint)nameBuf.Length) == 0)
+                    {
+                        int z = Array.IndexOf(nameBuf, (byte)0);
+                        _gpuName = System.Text.Encoding.UTF8.GetString(nameBuf, 0, z >= 0 ? z : nameBuf.Length).Trim();
+                    }
                 }
             }
         }
@@ -246,7 +271,8 @@ public sealed class NvmlOverclockService : IDisposable
             NumFans: numFans,
             StatusMessage: status,
             ActiveVfKneeVoltageMv: _activeVfKneeVoltageMv,
-            ActiveVfFlatTargetMhz: _activeVfFlatTargetMhz);
+            ActiveVfFlatTargetMhz: _activeVfFlatTargetMhz,
+            GpuName: _gpuName);
     }
 
     public TuningApplyResult ApplyProfile(GpuOcProfile profile)
@@ -307,7 +333,7 @@ public sealed class NvmlOverclockService : IDisposable
         // 1b. Apply or reset Flat-Top Clock Ceiling (always unlock NVML clocks when using NvAPI per-point V/F!)
         if (!isPerPointVf && profile.ClockCeilingMhz > 0)
         {
-            uint capMax = (uint)Math.Clamp(profile.ClockCeilingMhz, 1500, 3400);
+            uint capMax = (uint)Math.Clamp(profile.ClockCeilingMhz, 1200, 3400);
             uint capMin = (uint)Math.Clamp(profile.ClockFloorMhz, 0, (int)capMax);
             int rcCap = TrySetClockCeiling(capMin, capMax);
             if (rcCap != 0)
@@ -590,6 +616,9 @@ public sealed class NvmlOverclockService : IDisposable
 
     [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
+
+    [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int nvmlDeviceGetName(IntPtr device, byte[] name, uint length);
 
     [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern int nvmlDeviceGetClockOffsets(IntPtr device, ref NvmlClockOffsetV1Struct info);

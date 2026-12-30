@@ -56,8 +56,8 @@ public static class BlackwellVfTuner {
     }
 
     private static int GetValidCoreMask(IntPtr gpu, CallBufDel fnMask, byte[] maskBytes) {
-        // NvAPI_GPU_GetClockBoostMask (0x507B4B59): V1 size = 0x1048 (4 + 64 + 255*16 = 4148 = 0x1034? Let's probe safe sizes or read GetStatus valid points!)
-        int[] sizes = new[] { 0x1048, 0x1034, 0x0848, 0x0828, 0x0C28, 0x0428 };
+        // NvAPI_GPU_GetClockBoostMask (0x507B4B59): probe Pascal/582+ (0x182C) and Blackwell/modern sizes
+        int[] sizes = new[] { 0x182C, 0x1048, 0x1034, 0x0848, 0x0828, 0x0C28, 0x0428 };
         IntPtr mem = Marshal.AllocHGlobal(0x2000);
         try {
             foreach (int sz in sizes) {

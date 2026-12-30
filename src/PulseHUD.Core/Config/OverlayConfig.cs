@@ -167,6 +167,33 @@ public sealed class OverlayConfig
         new GpuOcProfile { Name = "Level 3",              CoreOffsetMhz = 250, MemOffsetMhz = 3000, PowerLimitPct = 104, UseMaxPower = true,  ClockCeilingMhz = 0,    VfKneeVoltageMv = 0,    VfTaperHighShiftMhz = 0,   AutoFan = true, ManualFanPct = 70 }
     };
 
+    public static List<GpuOcProfile> CreateDefaultOcProfilesForGpu(string? gpuName)
+    {
+        if (string.IsNullOrWhiteSpace(gpuName) || Services.NvmlOverclockService.IsRtx50SeriesGpu(gpuName))
+        {
+            return CreateDefaultOcProfiles();
+        }
+
+        if (Services.NvmlOverclockService.IsPascalGpu(gpuName))
+        {
+            return new()
+            {
+                new GpuOcProfile { Name = "Stock",                       CoreOffsetMhz = 0,   MemOffsetMhz = 0,   PowerLimitPct = 100, UseMaxPower = false, ClockCeilingMhz = 0, VfKneeVoltageMv = 0,    VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 50 },
+                new GpuOcProfile { Name = "Pascal VF Ultra-Eco 850mV",   CoreOffsetMhz = 165, MemOffsetMhz = 800, PowerLimitPct = 120, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 850,  VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 45 },
+                new GpuOcProfile { Name = "Pascal VF Silent 900mV",      CoreOffsetMhz = 114, MemOffsetMhz = 800, PowerLimitPct = 120, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 900,  VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 50 },
+                new GpuOcProfile { Name = "Pascal VF Sweet-Spot 950mV",  CoreOffsetMhz = 89,  MemOffsetMhz = 800, PowerLimitPct = 120, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 950,  VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 55 },
+                new GpuOcProfile { Name = "Pascal VF Peak 1025mV",       CoreOffsetMhz = 63,  MemOffsetMhz = 800, PowerLimitPct = 120, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 1025, VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 65 },
+                new GpuOcProfile { Name = "Pascal Max Power",            CoreOffsetMhz = 0,   MemOffsetMhz = 0,   PowerLimitPct = 120, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 0,    VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 55 }
+            };
+        }
+
+        return new()
+        {
+            new GpuOcProfile { Name = "Stock",     CoreOffsetMhz = 0, MemOffsetMhz = 0, PowerLimitPct = 100, UseMaxPower = false, ClockCeilingMhz = 0, VfKneeVoltageMv = 0, VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 50 },
+            new GpuOcProfile { Name = "Max Power", CoreOffsetMhz = 0, MemOffsetMhz = 0, PowerLimitPct = 110, UseMaxPower = true,  ClockCeilingMhz = 0, VfKneeVoltageMv = 0, VfTaperHighShiftMhz = 0, AutoFan = true, ManualFanPct = 60 }
+        };
+    }
+
     public OverlayConfig Clone()
     {
         var json = System.Text.Json.JsonSerializer.Serialize(this);

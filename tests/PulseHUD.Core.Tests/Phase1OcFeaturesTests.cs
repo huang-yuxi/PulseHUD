@@ -274,4 +274,54 @@ public class Phase1OcFeaturesTests
         Assert.Equal("VF Ultra-Eco 875mV", OcAutomationController.GetNextLowerProfile("VF Silent 900mV"));
         Assert.Equal("Stock", OcAutomationController.GetNextLowerProfile("VF Ultra-Eco 875mV"));
     }
+
+    [Fact]
+    public void CreateDefaultOcProfilesForGpu_ReturnsVerifiedPascalVfProfilesOnGtx1080Ti()
+    {
+        Assert.True(NvmlOverclockService.IsPascalGpu("NVIDIA GeForce GTX 1080 Ti"));
+        Assert.False(NvmlOverclockService.IsRtx50SeriesGpu("NVIDIA GeForce GTX 1080 Ti"));
+
+        var pascal = OverlayConfig.CreateDefaultOcProfilesForGpu("NVIDIA GeForce GTX 1080 Ti");
+        Assert.Contains(pascal, p => p.Name == "Stock");
+        Assert.DoesNotContain(pascal, p => p.MemOffsetMhz >= 2000);
+        Assert.DoesNotContain(pascal, p => p.Name.StartsWith("VF "));
+
+        var sweetSpot = pascal.Single(p => p.Name == "Pascal VF Sweet-Spot 950mV");
+        Assert.Equal((89, 800, 950, true), (sweetSpot.CoreOffsetMhz, sweetSpot.MemOffsetMhz, sweetSpot.VfKneeVoltageMv, sweetSpot.UseMaxPower));
+
+        var peak = pascal.Single(p => p.Name == "Pascal VF Peak 1025mV");
+        Assert.Equal((63, 800, 1025, true), (peak.CoreOffsetMhz, peak.MemOffsetMhz, peak.VfKneeVoltageMv, peak.UseMaxPower));
+
+        var silent = pascal.Single(p => p.Name == "Pascal VF Silent 900mV");
+        Assert.Equal((114, 800, 900, true), (silent.CoreOffsetMhz, silent.MemOffsetMhz, silent.VfKneeVoltageMv, silent.UseMaxPower));
+
+        Assert.Equal("Pascal VF Sweet-Spot 950mV", OcAutomationController.GetNextLowerProfile("Pascal VF Peak 1025mV"));
+        Assert.Equal("Pascal VF Silent 900mV", OcAutomationController.GetNextLowerProfile("Pascal VF Sweet-Spot 950mV"));
+        Assert.Equal("Pascal VF Ultra-Eco 850mV", OcAutomationController.GetNextLowerProfile("Pascal VF Silent 900mV"));
+        Assert.Equal("Stock", OcAutomationController.GetNextLowerProfile("Pascal VF Ultra-Eco 850mV"));
+
+        var rtx5090 = OverlayConfig.CreateDefaultOcProfilesForGpu("NVIDIA GeForce RTX 5090");
+        Assert.Equal(10, rtx5090.Count);
+    }
+
+    [Fact]
+    public void NvApiVfCurve_ExtractsPascalGpc2ClkPointsWithDivisor2AndBinStep12_667()
+    {
+        uint[] freqs = { 3_240_000, 3_594_000, 3_772_000, 3_974_000, 405_000 };
+        uint[] volts = {   850_000,   950_000, 1_025_000, 1_131_250, 556_250 };
+        int[] deltas = {         0,         0,         0,         0,       0 };
+
+        var pts = NvApiVfCurveService.ExtractMonotonicCorePoints(freqs, volts, deltas, freqDivisor: 2);
+        Assert.Equal(4, pts.Count);
+        Assert.Equal(1620.0, pts[0].BaseFreqMhz);
+        Assert.Equal(1797.0, pts[1].BaseFreqMhz);
+        Assert.Equal(1886.0, pts[2].BaseFreqMhz);
+        Assert.Equal(1987.0, pts[3].BaseFreqMhz);
+
+        var plan950 = NvApiVfCurveService.ComputeFlatTopPlan(pts, targetVoltageMv: 950, lowShiftMhz: 89, binStepMhz: 12.667);
+        Assert.Equal(1887, plan950.FlatTargetMhz); // round(1886 / 12.667) * 12.667 = 149 * 12.667 = 1887
+        Assert.Equal(89, plan950.PerPointDeltaMhz[0]);
+        Assert.Equal(89, plan950.PerPointDeltaMhz[1]);
+        Assert.Equal(-100, plan950.PerPointDeltaMhz[3]);
+    }
 }

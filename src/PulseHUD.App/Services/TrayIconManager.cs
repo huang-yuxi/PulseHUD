@@ -19,6 +19,7 @@ public sealed class TrayIconManager : IDisposable
     private readonly ToolStripMenuItem _ocMenu;
     private readonly ToolStripMenuItem _startupItem;
     private readonly ToolStripMenuItem _elevateItem;
+    private readonly bool _isRtx50Series;
 
     public event Action? PeekClicked;
     public event Action<HudLayoutMode>? LayoutSelected;
@@ -35,8 +36,9 @@ public sealed class TrayIconManager : IDisposable
     public event Action? RestartElevatedClicked;
     public event Action? ExitClicked;
 
-    public TrayIconManager(bool isElevated)
+    public TrayIconManager(bool isElevated, string? gpuName = null)
     {
+        _isRtx50Series = string.IsNullOrWhiteSpace(gpuName) || Core.Services.NvmlOverclockService.IsRtx50SeriesGpu(gpuName);
         var menu = new ContextMenuStrip();
 
         _peekItem = new ToolStripMenuItem("Peek Overlay on Desktop (Alt+Shift+H)", null, (_, _) => PeekClicked?.Invoke());
@@ -119,20 +121,22 @@ public sealed class TrayIconManager : IDisposable
 
             string name = profile.Name;
             string pwrText = profile.UseMaxPower ? "MAX W" : $"{profile.PowerLimitPct}%W";
-            int gbps = 28 + (profile.MemOffsetMhz * 2) / 1000;
+            string vramText = _isRtx50Series
+                ? $"{28 + (profile.MemOffsetMhz * 2) / 1000}G VRAM"
+                : $"{profile.MemOffsetMhz:+#;-#;0} VRAM";
             string label;
             if (profile.VfKneeVoltageMv > 0 && profile.VfTaperHighShiftMhz > 0)
             {
-                label = $"{profile.Name} (Taper >{profile.VfKneeVoltageMv}mV · {profile.CoreOffsetMhz:+#;-#;0}->{profile.VfTaperHighShiftMhz:+#;-#;0} · {gbps}G VRAM · {pwrText})";
+                label = $"{profile.Name} (Taper >{profile.VfKneeVoltageMv}mV · {profile.CoreOffsetMhz:+#;-#;0}->{profile.VfTaperHighShiftMhz:+#;-#;0} · {vramText} · {pwrText})";
             }
             else if (profile.VfKneeVoltageMv > 0)
             {
-                label = $"{profile.Name} ({profile.VfKneeVoltageMv}mV Flat · {profile.CoreOffsetMhz:+#;-#;0} · {gbps}G VRAM · {pwrText})";
+                label = $"{profile.Name} ({profile.VfKneeVoltageMv}mV Flat · {profile.CoreOffsetMhz:+#;-#;0} · {vramText} · {pwrText})";
             }
             else
             {
                 string capText = profile.ClockCeilingMhz > 0 ? $" · Cap {profile.ClockCeilingMhz}" : "";
-                label = $"{profile.Name} ({profile.CoreOffsetMhz:+#;-#;0} Core{capText} · {gbps}G VRAM · {pwrText})";
+                label = $"{profile.Name} ({profile.CoreOffsetMhz:+#;-#;0} Core{capText} · {vramText} · {pwrText})";
             }
 
             var item = new ToolStripMenuItem(label, null, (_, _) => OcProfileSelected?.Invoke(name))
@@ -146,7 +150,10 @@ public sealed class TrayIconManager : IDisposable
         var vramMenu = new ToolStripMenuItem("VRAM Clock Selector");
         var activeProf = config.OcProfiles.FirstOrDefault(p => p.Name.Equals(config.ActiveOcProfileName, StringComparison.OrdinalIgnoreCase));
         int currentMem = activeProf?.MemOffsetMhz ?? 0;
-        foreach (var (gbpsLabel, offsetMhz) in new[] { ("28 Gbps (+0 MHz)", 0), ("32 Gbps (+2000 MHz)", 2000), ("33 Gbps (+2500 MHz)", 2500), ("34 Gbps (+3000 MHz)", 3000) })
+        var vramChoices = _isRtx50Series
+            ? new[] { ("28 Gbps (+0 MHz)", 0), ("32 Gbps (+2000 MHz)", 2000), ("33 Gbps (+2500 MHz)", 2500), ("34 Gbps (+3000 MHz)", 3000) }
+            : new[] { ("Stock (+0 MHz)", 0), ("+400 NVML (+200 AB)", 400), ("+800 NVML (+400 AB · Daily Safe)", 800), ("+1200 NVML (+600 AB · Bench)", 1200) };
+        foreach (var (gbpsLabel, offsetMhz) in vramChoices)
         {
             int mhz = offsetMhz;
             var vItem = new ToolStripMenuItem(gbpsLabel, null, (_, _) => VramOffsetSelected?.Invoke(mhz))

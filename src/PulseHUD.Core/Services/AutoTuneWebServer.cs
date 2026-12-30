@@ -307,7 +307,7 @@ public sealed class AutoTuneWebServer : IDisposable
 
 <div class="split">
   <div class="card">
-    <div class="lbl">GDDR7 VRAM Bandwidth Curve (D3D12 P0 · +0 to +3000 MHz in +500 Steps)</div>
+    <div class="lbl">VRAM Bandwidth Curve (D3D12 P0 Hardware DMA Sweep)</div>
     <svg id="vramSvg" viewBox="0 0 500 175"></svg>
     <div id="vramSummary" class="sub mono" style="margin-top:6px;">No VRAM sweep points yet.</div>
     <table style="margin-top:8px;">
@@ -323,7 +323,7 @@ public sealed class AutoTuneWebServer : IDisposable
 
 <div class="card" style="margin-bottom:14px;">
   <div style="display:flex;justify-content:space-between;align-items:center;">
-    <div class="lbl">Warm Multi-Engine Shootout (DXR 1.1 Gaming + CUDA Tensor Workstation)</div>
+    <div class="lbl">Warm Multi-Engine Shootout (DXR / D3D12 Gaming + CUDA Compute SDC)</div>
     <div id="driftNote" class="sub mono"></div>
   </div>
   <table>
@@ -368,7 +368,7 @@ async function startTune(mode){ await post('/api/start?mode='+mode); }
 function renderVramChart(points){
   const svg=document.getElementById('vramSvg');
   if(!points||points.length===0){ svg.innerHTML='<text x="250" y="92" fill="#64748b" font-size="12" text-anchor="middle">Run VRAM Sweep or Auto-Tune to measure real D3D12 P0 GB/s</text>'; return; }
-  const maxBw=Math.max(...points.map(p=>p.medianBandwidthGbPerSec),1200)*1.08;
+  const maxBw=Math.max(...points.map(p=>p.medianBandwidthGbPerSec),100)*1.08;
   const minBw=Math.min(...points.map(p=>p.medianBandwidthGbPerSec))*0.92;
   const padL=48,padR=22,padT=18,padB=28,w=500-padL-padR,h=175-padT-padB;
   const xAt=(i)=>points.length===1?padL+w/2:padL+(i/(points.length-1))*w;

@@ -706,17 +706,27 @@ public sealed class AutoTuneEngine
 
     private async Task<int> RunVramSweepAsync(CancellationToken ct)
     {
-        // Always sweep every +500 MHz step from +0 to +3000 MHz (28 -> 34 Gbps) so the full curve is visible.
-        // Only abort early on bit-exact checksum errors or TDR/driver crash — never on a bandwidth dip alone.
-        int[] offsets = { 0, 500, 1000, 1500, 2000, 2500, 3000 };
+        // Select GPU-architecture-appropriate VRAM sweep offsets:
+        // - RTX 50-series (GDDR7): +0..+3000 MHz Afterburner (28 -> 34 Gbps)
+        // - Pascal (GTX 10-series GDDR5X): strap-safe +0, +400, +800, +1200, +1600 NVML (avoids -5% divider traps)
+        // - Other NVIDIA GPUs: safe +0..+1500 MHz steps
+        string gpuName = _hw.PollGpu().Name;
+        bool isPascal = NvmlOverclockService.IsPascalGpu(gpuName);
+        bool isRtx50OrDefault = string.IsNullOrWhiteSpace(gpuName) || NvmlOverclockService.IsRtx50SeriesGpu(gpuName);
+        int[] offsets = isPascal
+            ? new[] { 0, 400, 800, 1200, 1600 }
+            : (isRtx50OrDefault ? new[] { 0, 500, 1000, 1500, 2000, 2500, 3000 } : new[] { 0, 250, 500, 750, 1000, 1250, 1500 });
         int bestOffset = 0;
         double peakBw = 0;
 
         for (int i = 0; i < offsets.Length; i++)
         {
             int memOff = offsets[i];
-            double gbpsTarget = 28.0 + (memOff * 2.0) / 1000.0;
-            UpdateProgress(15 + (i * 18.0 / offsets.Length), $"VRAM sweep ({i + 1}/{offsets.Length}): +{memOff} MHz ({gbpsTarget:F0} Gbps)...");
+            double gbpsTarget = isPascal
+                ? 11.0 + memOff / 1000.0
+                : (isRtx50OrDefault ? 28.0 + (memOff * 2.0) / 1000.0 : 0.0);
+            string targetLabel = gbpsTarget > 0 ? $"{gbpsTarget:F1} Gbps" : $"+{memOff} MHz";
+            UpdateProgress(15 + (i * 18.0 / offsets.Length), $"VRAM sweep ({i + 1}/{offsets.Length}): +{memOff} MHz ({targetLabel})...");
 
             var prof = new GpuOcProfile
             {

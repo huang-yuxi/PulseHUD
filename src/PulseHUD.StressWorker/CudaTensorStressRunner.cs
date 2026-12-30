@@ -5,12 +5,92 @@ using System.Text;
 namespace PulseHUD.StressWorker;
 
 /// <summary>
-/// Blackwell / Ampere+ CUDA Tensor Core FP16->FP32 Matrix-Multiply-Accumulate (mma.sync.aligned.m16n8k16)
-/// stress & Silent Data Corruption (SDC) verifier using nvcuda.dll directly (zero CUDA Toolkit needed).
-/// Catches silent math/AI/DLSS Tensor Core bit flips BEFORE a Windows TDR crash ever happens.
+/// Multi-architecture CUDA Compute stress & Silent Data Corruption (SDC) verifier using nvcuda.dll directly
+/// (zero CUDA Toolkit needed).
+/// - On Ampere / Ada / Blackwell (sm_80+): runs Tensor Core FP16->FP32 MMA (mma.sync.aligned.m16n8k16).
+/// - On Pascal / Volta / Turing (sm_61..sm_75): automatically falls back to a bit-exact FP32 FMA compute
+///   SDC verifier (fma.rn.f32) so GTX 10-series & older GPUs get full CUDA compute stability verification.
 /// </summary>
 public sealed class CudaTensorStressRunner
 {
+    private const int CuDeviceAttributeComputeCapabilityMajor = 75;
+    private const int CuDeviceAttributeComputeCapabilityMinor = 76;
+
+    // Bit-exact FP32 FMA compute SDC verifier for Pascal (sm_61), Volta (sm_70), and Turing (sm_75) GPUs
+    private const string PascalFp32FmaPtx = """
+.version 6.0
+.target sm_61
+.address_size 64
+
+.visible .entry cuda_fp32_verify(
+    .param .u64 out_ptr,
+    .param .u32 iters,
+    .param .u32 seed
+)
+{
+    .reg .pred %p<2>;
+    .reg .b32 %r<10>;
+    .reg .f32 %f<12>;
+    .reg .b64 %rd<5>;
+
+    ld.param.u64 %rd1, [out_ptr];
+    ld.param.u32 %r1, [iters];
+    ld.param.u32 %r2, [seed];
+
+    mov.u32 %r3, %ctaid.x;
+    mov.u32 %r4, %ntid.x;
+    mov.u32 %r5, %tid.x;
+    mad.lo.u32 %r6, %r3, %r4, %r5;
+    and.b32 %r7, %r5, 31;
+
+    xor.b32 %r8, %r7, %r2;
+    and.b32 %r8, %r8, 31;
+    cvt.rn.f32.u32 %f0, %r8;
+    mul.f32 %f0, %f0, 0f3B800000;   // * 2^-8
+    mov.f32 %f1, 0f3E800000;        // 0.25
+    mov.f32 %f2, 0fBE800000;        // -0.25
+    mov.f32 %f3, 0f3E000000;        // 0.125
+    mov.f32 %f4, 0f3F780000;        // 0.96875 (exact binary fraction)
+    mov.f32 %f5, 0f3E400000;        // 0.1875
+    mov.f32 %f6, 0fBE400000;        // -0.1875
+    mov.f32 %f7, 0f3D800000;        // 0.0625
+    mov.f32 %f8, 0f3E800000;        // 0.25 (contractive damping -> strictly bounded in [-2, +2])
+
+    mov.u32 %r9, 0;
+$L_loop:
+    fma.rn.f32 %f0, %f0, %f4, %f5;
+    fma.rn.f32 %f1, %f1, %f4, %f6;
+    fma.rn.f32 %f2, %f2, %f4, %f7;
+    fma.rn.f32 %f3, %f3, %f4, %f5;
+    fma.rn.f32 %f0, %f0, %f4, %f1;
+    fma.rn.f32 %f1, %f1, %f4, %f2;
+    fma.rn.f32 %f2, %f2, %f4, %f3;
+    fma.rn.f32 %f3, %f3, %f4, %f0;
+    mul.f32 %f0, %f0, %f8;
+    mul.f32 %f1, %f1, %f8;
+    mul.f32 %f2, %f2, %f8;
+    mul.f32 %f3, %f3, %f8;
+
+    add.u32 %r9, %r9, 1;
+    setp.lt.u32 %p1, %r9, %r1;
+    @%p1 bra $L_loop;
+
+    add.f32 %f0, %f0, %f1;
+    add.f32 %f2, %f2, %f3;
+    add.f32 %f0, %f0, %f2;
+
+    setp.ne.u32 %p1, %r7, 0;
+    @%p1 bra $L_done;
+
+    shr.u32 %r8, %r6, 5;
+    mul.wide.u32 %rd3, %r8, 4;
+    add.u64 %rd4, %rd1, %rd3;
+    st.global.f32 [%rd4], %f0;
+
+$L_done:
+    ret;
+}
+""";
     // PTX sm_80 mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32
     // JIT-compiled natively by NVIDIA driver 621.40 directly into Blackwell Tensor Core HMMA instructions!
     // Each warp performs deterministic chained FP16xFP16 -> FP32 matrix multiplies with bounded renormalization
@@ -146,26 +226,35 @@ $L_done:
                 deviceName = Encoding.ASCII.GetString(nameBuf, 0, z >= 0 ? z : nameBuf.Length).Trim();
             }
 
+            int ccMajor = 8, ccMinor = 0;
+            cuDeviceGetAttribute(out ccMajor, CuDeviceAttributeComputeCapabilityMajor, dev);
+            cuDeviceGetAttribute(out ccMinor, CuDeviceAttributeComputeCapabilityMinor, dev);
+            bool useTensorMma = ccMajor >= 8;
+
             Check(cuCtxCreate_v2(out ctx, 0, dev), "cuCtxCreate_v2");
 
-            byte[] ptx = Encoding.ASCII.GetBytes(TensorMmaPtx + "\0");
+            string selectedPtx = useTensorMma ? TensorMmaPtx : PascalFp32FmaPtx;
+            string entryName = useTensorMma ? "tensor_mma_verify" : "cuda_fp32_verify";
+            string modeLabel = useTensorMma ? "CudaTensorMma" : "CudaFp32Fma";
+
+            byte[] ptx = Encoding.ASCII.GetBytes(selectedPtx + "\0");
             var handle = GCHandle.Alloc(ptx, GCHandleType.Pinned);
             try
             {
-                Check(cuModuleLoadData(out module, handle.AddrOfPinnedObject()), "cuModuleLoadData (Tensor MMA PTX)");
+                Check(cuModuleLoadData(out module, handle.AddrOfPinnedObject()), $"cuModuleLoadData ({modeLabel} sm_{ccMajor}{ccMinor})");
             }
             finally
             {
                 handle.Free();
             }
 
-            Check(cuModuleGetFunction(out func, module, "tensor_mma_verify"), "cuModuleGetFunction");
+            Check(cuModuleGetFunction(out func, module, entryName), "cuModuleGetFunction");
 
-            const uint blocks = 2048;
+            uint blocks = useTensorMma ? 2048u : 1024u;
             const uint threads = 256;
-            const int totalWarps = (int)((blocks * threads) / 32); // 16,384 Tensor Core warps
+            int totalWarps = (int)((blocks * threads) / 32);
             int bufBytes = totalWarps * sizeof(float);
-            const uint itersPerLaunch = 12000; // ~25-40ms per launch on RTX 5090 Tensor Cores
+            uint itersPerLaunch = useTensorMma ? 12000u : 20000u;
             const uint fixedSeed = 0x5090A1u;
 
             Check(cuMemAlloc_v2(out dOut, (UIntPtr)bufBytes), "cuMemAlloc_v2");
@@ -189,10 +278,12 @@ $L_done:
             var launchTflops = new List<double>();
             var lastHb = Stopwatch.StartNew();
 
-            // Each m16n8k16 MMA = 2 * 16 * 8 * 16 = 4096 FLOPs; 2 MMAs per iter * itersPerLaunch * totalWarps
-            double flopsPerLaunch = 2.0 * 4096.0 * itersPerLaunch * totalWarps;
+            // Tensor MMA: 2 * 4096 FLOPs per warp-iter; FP32 FMA: (8 FMAs * 2 + 4 muls = 20 FLOPs) per thread-iter
+            double flopsPerLaunch = useTensorMma
+                ? 2.0 * 4096.0 * itersPerLaunch * totalWarps
+                : 20.0 * itersPerLaunch * (blocks * threads);
 
-            heartbeat?.Invoke($"Initialized CUDA Tensor MMA on {deviceName} ({totalWarps} warps)");
+            heartbeat?.Invoke($"Initialized {modeLabel} (sm_{ccMajor}{ccMinor}) on {deviceName} ({totalWarps} warps)");
 
             int targetSec = Math.Max(4, durationSeconds);
             while (swTotal.Elapsed.TotalSeconds < targetSec)
@@ -245,14 +336,14 @@ $L_done:
 
                 if (sdcErrors > 0)
                 {
-                    heartbeat?.Invoke($"Tensor Core SDC DETECTED: {sdcErrors} mismatched warp outputs on launch {launches}!");
+                    heartbeat?.Invoke($"{modeLabel} SDC DETECTED: {sdcErrors} mismatched warp outputs on launch {launches} (sample[0]={current[0]})!");
                     break;
                 }
 
                 if (lastHb.ElapsedMilliseconds >= 500)
                 {
                     double med = ComputeMedian(launchTflops);
-                    heartbeat?.Invoke($"CUDA Tensor MMA · {swTotal.Elapsed.TotalSeconds:F1}/{targetSec}s · {med:F1} TFLOPS · SDC errors=0");
+                    heartbeat?.Invoke($"{modeLabel} · {swTotal.Elapsed.TotalSeconds:F1}/{targetSec}s · {med:F2} TFLOPS · SDC errors=0");
                     lastHb.Restart();
                 }
             }
@@ -262,7 +353,7 @@ $L_done:
 
             return new StressStepOutcome(
                 Passed: sdcErrors == 0 && launches >= 3,
-                Mode: "CudaTensorMma",
+                Mode: modeLabel,
                 Score: medianTflops,
                 BandwidthGbPerSec: 0,
                 MinTrialBandwidthGbPerSec: 0,
@@ -271,7 +362,7 @@ $L_done:
                 FramesCompleted: launches,
                 ElapsedSeconds: swTotal.Elapsed.TotalSeconds,
                 AdapterName: deviceName,
-                ErrorMessage: sdcErrors > 0 ? $"CUDA Tensor Core Silent Data Corruption ({sdcErrors} bit mismatches)" : string.Empty);
+                ErrorMessage: sdcErrors > 0 ? $"CUDA Compute Silent Data Corruption ({sdcErrors} bit mismatches)" : string.Empty);
         }
         catch (Exception ex)
         {
@@ -325,6 +416,7 @@ $L_done:
     [DllImport("nvcuda.dll")] private static extern int cuInit(uint flags);
     [DllImport("nvcuda.dll")] private static extern int cuDeviceGet(out int device, int ordinal);
     [DllImport("nvcuda.dll")] private static extern int cuDeviceGetName([Out] byte[] name, int len, int device);
+    [DllImport("nvcuda.dll")] private static extern int cuDeviceGetAttribute(out int pi, int attrib, int device);
     [DllImport("nvcuda.dll")] private static extern int cuCtxCreate_v2(out IntPtr ctx, uint flags, int device);
     [DllImport("nvcuda.dll")] private static extern int cuCtxDestroy_v2(IntPtr ctx);
     [DllImport("nvcuda.dll")] private static extern int cuModuleLoadData(out IntPtr module, IntPtr image);

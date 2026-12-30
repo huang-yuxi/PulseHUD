@@ -118,11 +118,11 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _ocService = new NvmlOverclockService();
         _configService = new ConfigService();
-        _config = _configService.Load();
+        _config = _configService.Load(_ocService.GpuName);
 
         _aggregator = new TelemetryAggregator(_config);
-        _ocService = new NvmlOverclockService();
         _overlayWindow = new OverlayWindow(_config);
 
         var hwAdapter = new NvmlTuningHardwareAdapter(_ocService, () => _aggregator.CurrentSnapshot.Gpu);
@@ -160,7 +160,7 @@ public partial class App : System.Windows.Application
         _overlayWindow.OverlayStateChanged += SyncTrayState;
         _overlayWindow.AbBenchmarkTriggered += TriggerNextAbBenchmark;
 
-        _trayManager = new TrayIconManager(_aggregator.IsElevated);
+        _trayManager = new TrayIconManager(_aggregator.IsElevated, _ocService.GpuName);
         _trayManager.PeekClicked += () => _overlayWindow.ToggleVisibilityHotkey();
         _trayManager.LayoutSelected += mode => _overlayWindow.SetLayout(mode);
         _trayManager.DetailedDrawerClicked += () => _overlayWindow.ToggleDetailedDrawer();
@@ -488,9 +488,11 @@ public partial class App : System.Windows.Application
         _overlayWindow?.ApplyConfig(_config, registerHotkeys: false);
         SyncTrayState();
 
-        int gbps = 28 + (afterburnerMemMhz * 2) / 1000;
+        string vramDesc = _ocService.IsRtx50Series
+            ? $"VRAM {28 + (afterburnerMemMhz * 2) / 1000} Gbps (+{afterburnerMemMhz} MHz)"
+            : $"VRAM {afterburnerMemMhz:+#;-#;0} MHz";
         _overlayWindow?.ShowBannerToast(
-            res.Success ? $"VRAM {gbps} Gbps (+{afterburnerMemMhz} MHz) applied ({res.Message})" : $"VRAM Warning: {res.Message}",
+            res.Success ? $"{vramDesc} applied ({res.Message})" : $"VRAM Warning: {res.Message}",
             4.5);
     }
 
